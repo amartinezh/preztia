@@ -26,6 +26,7 @@ import {
 import {
   ChangeOwnPasswordHandler,
   CreateUserHandler,
+  CURRENT_PASSWORD_MISMATCH,
   UpdateUserHandler,
 } from "./users";
 import { CreateZoneHandler } from "./zones";
@@ -536,7 +537,9 @@ describe("ChangeOwnPasswordHandler", () => {
         currentPassword: "adivinanza",
         newPassword: "nueva-clave-9",
       }),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+    ).rejects.toSatisfy(
+      (err) => err instanceof ForbiddenError && err.code === CURRENT_PASSWORD_MISMATCH,
+    );
     expect(users.updates).toHaveLength(0);
   });
 

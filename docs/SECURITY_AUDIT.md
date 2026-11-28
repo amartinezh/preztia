@@ -13,13 +13,14 @@
 | Severidad | Total | Corregidos | Pendientes |
 |---|---|---|---|
 | 🔴 Crítico | 3 | 2 | 1 |
-| 🟠 Alto | 9 | 7 | 2 |
+| 🟠 Alto | 10 | 8 | 2 |
 | 🟡 Medio | 6 | 0 | 6 |
 | 🔵 Bajo / informativo | 6 | 0 | 6 |
 
 Corregidos en la remediación de la semana 1 (2026-07-22): **#1, #2, #5, #7, #9**.
 Corregidos durante el plan de control de campo (2026-09): **#22, #23**.
 Corregidos antes de cargar los datos de prueba completos (2026-10-20): **#6, #24**.
+Corregidos tras el incidente de acceso (2026-11-28): **#25**.
 
 ---
 
@@ -226,6 +227,24 @@ credenciales), el **refresh** también, y el **`JwtGuard`** corta las sesiones v
 (el rol `app` solo ve la fila de su tenant) y se recuerda 30 s
 ([tenant-status.ts](../apps/api/src/tenancy/tenant-status.ts)); un cambio del SUPER_ADMIN invalida
 la caché de la instancia al instante. Cubierto por `tenant-suspension.integration.spec.ts`.
+
+### #25 · Cambiar la contraseña no cerraba las sesiones abiertas — ✅ CORREGIDO (2026-11-28)
+
+**Dónde:** [auth.controller.ts](../apps/api/src/auth/auth.controller.ts) · `refresh` ·
+[session.tsx](../apps/mobile/src/core/auth/session.tsx)
+
+Tras #6, `refresh` releía al usuario (activo, rol, zonas) pero no su contraseña: quien tuviera un
+refresh token seguía renovando 30 días más aunque la clave se hubiera cambiado o restablecido. En el
+cliente, además, salir con una renovación en vuelo volvía a guardar los tokens (la sesión "resucitaba"
+al recargar).
+
+**Corrección:** el refresh token lleva la huella de la credencial vigente
+([credential-fingerprint.ts](../apps/api/src/auth/credential-fingerprint.ts): HMAC del hash con el
+secreto del servidor) y `refresh` exige que coincida; un token sin huella se rechaza. `POST /me/password`
+devuelve el par nuevo para que solo continúe la sesión que hizo el cambio. El cliente descarta
+(`superseded`) una renovación cuya sesión ya cambió. Cubierto por
+`credential-rotation.integration.spec.ts` y `refresh-policy.test.ts`. Sigue abierto el access token ya
+emitido, que vale hasta su expiración (15 minutos).
 
 ## 🟡 Medios (todos ⏳ pendientes)
 

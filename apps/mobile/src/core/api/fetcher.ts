@@ -78,6 +78,7 @@ export function createFetcher(deps: FetcherDeps): ApiFetcher {
             }
             if (outcome === "rejected") deps.onUnauthorized();
             // `unavailable` (sin red): se conserva la sesión y el 401 llega a quien llamó.
+            // `superseded`: la petición era de una sesión que ya terminó; no se repite con la nueva.
           } else {
             deps.onUnauthorized();
           }

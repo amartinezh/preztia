@@ -4,14 +4,20 @@ import { changeMyPasswordInput } from "@preztiaos/contracts";
 import { Banner, Button, Field, Input, Modal, Stack, Text, useToast } from "@preztiaos/ui";
 
 import { api, tenantHeader, unwrap } from "@/core/api/client";
+import { applySessionTokens } from "@/core/auth/refresh";
 import { isApiError } from "@/core/errors";
 import { useT } from "@/core/i18n";
 
-/** Cambio de la PROPIA contraseña: exige la actual; el servidor la verifica y audita el cambio. */
+/**
+ * Cambio de la PROPIA contraseña: exige la actual; el servidor la verifica y audita el cambio. Las
+ * demás sesiones de la persona terminan; esta continúa con el par de tokens que devuelve.
+ */
 function useChangeMyPassword() {
   return useMutation({
-    mutationFn: async (input: { currentPassword: string; newPassword: string }) =>
-      unwrap(await api.changeMyPassword({ headers: tenantHeader(), body: input })),
+    mutationFn: async (input: { currentPassword: string; newPassword: string }) => {
+      const tokens = unwrap(await api.changeMyPassword({ headers: tenantHeader(), body: input }));
+      await applySessionTokens(tokens);
+    },
   });
 }
 
@@ -56,14 +62,7 @@ export function ChangePasswordModal({ visible, onClose }: { visible: boolean; on
         toast.show({ tone: "success", title: t("password.changed") });
         close();
       },
-      onError: (err) =>
-        setError(
-          isApiError(err) && err.status === 401
-            ? t("password.currentWrong")
-            : isApiError(err)
-              ? t(err.messageKey)
-              : t("errors.unknown"),
-        ),
+      onError: (err) => setError(isApiError(err) ? t(err.messageKey) : t("errors.unknown")),
     });
   };
 

@@ -24,10 +24,12 @@ import {
   updateUserInput,
   userRole as userRoleSchema,
   paginationQuery,
+  type TokenPair,
 } from '@preztiaos/contracts';
 import { JwtGuard } from '../auth/jwt.guard';
 import { requireTenant } from '../auth/require-tenant';
 import { requireRole, type Session } from '../auth/require-role';
+import { issueTokenPair, requireActiveSubject } from '../auth/session-tokens';
 import { UserDrizzleRepository } from './users.repository';
 import { UsersQueryRepository } from './users-query.repository';
 import { ScryptPasswordHasher } from '../auth/password-hasher';
@@ -71,16 +73,17 @@ export class UsersController {
   }
 
   /**
-   * Cambio de la PROPIA contraseña (exige la actual). La contraseña nunca se registra: el
+   * Cambio de la PROPIA contraseña (exige la actual). Termina las demás sesiones de la persona y
+   * devuelve el par de tokens con el que continúa esta. La contraseña nunca se registra: el
    * `AuditInterceptor` enmascara todo campo cuyo nombre contenga "password" antes de auditar.
    */
   @Post('me/password')
-  @HttpCode(204)
+  @HttpCode(200)
   async changeMyPassword(
     @Headers('x-tenant-id') tenantId: string | undefined,
     @Headers('authorization') authorization: string | undefined,
     @Body() body: unknown,
-  ): Promise<void> {
+  ): Promise<TokenPair> {
     requireTenant(tenantId);
     const session = requireRole(authorization, TENANT_ROLES);
     const dto = changeMyPasswordInput.parse(body);
@@ -89,6 +92,8 @@ export class UsersController {
       currentPassword: dto.currentPassword,
       newPassword: dto.newPassword,
     });
+    const owner = { userId: session.userId, tenantId: session.tenantId };
+    return issueTokenPair(owner, await requireActiveSubject(owner));
   }
 
   @Get('users')

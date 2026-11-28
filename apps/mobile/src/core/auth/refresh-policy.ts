@@ -23,8 +23,10 @@ export const REFRESH_RETRY_MS = 30_000;
  * - `rejected`: el servidor no acepta el refresh token (vencido, revocado, usuario inactivo) o no
  *   hay refresh token: la sesión terminó y hay que cerrar con motivo "expired".
  * - `unavailable`: no se pudo decidir (sin red, 5xx): la sesión se conserva y se reintenta luego.
+ * - `superseded`: mientras se renovaba, la sesión cambió (la persona salió, entró otra o cambió su
+ *   contraseña). El resultado pertenece a una sesión que ya no existe: ni se aplica ni cierra nada.
  */
-export type RefreshOutcome = "refreshed" | "rejected" | "unavailable";
+export type RefreshOutcome = "refreshed" | "rejected" | "unavailable" | "superseded";
 
 type ExpiringClaims = Pick<SessionClaims, "exp">;
 
@@ -58,13 +60,16 @@ export function createRefreshSession(deps: RefreshDeps): () => Promise<RefreshOu
   const run = async (): Promise<RefreshOutcome> => {
     const refreshToken = deps.getRefreshToken();
     if (!refreshToken) return "rejected";
+    const sessionChanged = () => deps.getRefreshToken() !== refreshToken;
     let tokens: StoredTokens;
     try {
       tokens = await deps.requestTokens(refreshToken);
     } catch (err) {
+      if (sessionChanged()) return "superseded";
       if (isApiError(err) && SESSION_ENDED_STATUSES.has(err.status)) return "rejected";
       return "unavailable";
     }
+    if (sessionChanged()) return "superseded";
     const claims = await deps.applyTokens(tokens);
     return claims ? "refreshed" : "rejected";
   };

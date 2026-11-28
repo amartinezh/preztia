@@ -2,12 +2,15 @@ import { eq } from 'drizzle-orm';
 import { schema } from '@preztiaos/db';
 import { withTenantTxFor } from '../tenancy/unit-of-work';
 import { withPlatformTx } from '../platform/platform-uow';
+import { credentialFingerprint } from './credential-fingerprint';
 
 /** Usuario dueño de una sesión, leído de nuevo al renovarla. */
 export interface SessionSubject {
   readonly role: string;
   readonly zonePaths: string[];
   readonly active: boolean;
+  /** Huella de la contraseña vigente (el hash no sale de este lector). */
+  readonly credential: string;
 }
 
 /**
@@ -27,11 +30,14 @@ export async function loadSessionSubject(input: {
         role: schema.appUser.role,
         zonePaths: schema.appUser.zonePaths,
         active: schema.appUser.active,
+        passwordHash: schema.appUser.passwordHash,
       })
       .from(schema.appUser)
       .where(eq(schema.appUser.id, input.userId))
       .limit(1);
-    return row ?? null;
+    if (!row) return null;
+    const { passwordHash, ...subject } = row;
+    return { ...subject, credential: credentialFingerprint(passwordHash) };
   };
   return input.tenantId
     ? withTenantTxFor(input.tenantId, read)

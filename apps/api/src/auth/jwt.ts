@@ -12,6 +12,8 @@ export interface SessionClaims {
   /** Subárbol(es) de zonas asignadas (paths ltree) para authZ de alcance. */
   zonePaths: string[];
   typ: TokenType;
+  /** Huella de la credencial (solo refresh): ver `credentialFingerprint`. */
+  cred?: string;
   iat: number;
   exp: number;
 }
@@ -23,7 +25,8 @@ export const TOKEN_TTL = {
   refresh: REFRESH_TTL_SECONDS,
 } as const;
 
-function secret(): string {
+/** Secreto de firma del servidor (solo entorno). */
+export function jwtSecret(): string {
   const value = process.env.JWT_SECRET;
   if (!value) throw new Error('JWT_SECRET no configurado');
   return value;
@@ -35,7 +38,10 @@ function base64url(input: string): string {
 
 /** Firma un token con los claims dados y el TTL indicado (segundos). */
 export function signToken(
-  base: Pick<SessionClaims, 'sub' | 'tenantId' | 'role' | 'zonePaths' | 'typ'>,
+  base: Pick<
+    SessionClaims,
+    'sub' | 'tenantId' | 'role' | 'zonePaths' | 'typ' | 'cred'
+  >,
   ttlSeconds: number,
 ): string {
   const iat = Math.floor(Date.now() / 1000);
@@ -43,7 +49,7 @@ export function signToken(
   const header = base64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const body = base64url(JSON.stringify(payload));
   const data = `${header}.${body}`;
-  const signature = createHmac('sha256', secret())
+  const signature = createHmac('sha256', jwtSecret())
     .update(data)
     .digest('base64url');
   return `${data}.${signature}`;
@@ -59,6 +65,7 @@ function isSessionClaims(value: unknown): value is SessionClaims {
     Array.isArray(v.zonePaths) &&
     v.zonePaths.every((z) => typeof z === 'string') &&
     (v.typ === 'access' || v.typ === 'refresh') &&
+    (v.cred === undefined || typeof v.cred === 'string') &&
     typeof v.exp === 'number'
   );
 }
@@ -68,7 +75,7 @@ export function verifyToken(token: string): SessionClaims | null {
   const parts = token.split('.');
   if (parts.length !== 3) return null;
   const [header, body, signature] = parts;
-  const expected = createHmac('sha256', secret())
+  const expected = createHmac('sha256', jwtSecret())
     .update(`${header}.${body}`)
     .digest();
   let provided: Buffer;

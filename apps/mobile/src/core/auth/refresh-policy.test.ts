@@ -87,6 +87,41 @@ describe("createRefreshSession", () => {
     await expect(make(new ApiError({ status: 503, messageKey: "errors.server" }))()).resolves.toBe("unavailable");
   });
 
+  describe("la sesión cambia mientras se renueva", () => {
+    const make = (tokenAfter: string | null, requestTokens: () => Promise<StoredTokens>) => {
+      let current: string | null = "refresh-1";
+      const applyTokens = vi.fn(async () => claims);
+      const refresh = createRefreshSession({
+        getRefreshToken: () => current,
+        requestTokens: () => {
+          current = tokenAfter;
+          return requestTokens();
+        },
+        applyTokens,
+      });
+      return { refresh, applyTokens };
+    };
+
+    it("salir descarta los tokens recibidos (no resucita la sesión)", async () => {
+      const { refresh, applyTokens } = make(null, async () => pair);
+      await expect(refresh()).resolves.toBe("superseded");
+      expect(applyTokens).not.toHaveBeenCalled();
+    });
+
+    it("otra sesión no recibe los tokens de la anterior", async () => {
+      const { refresh, applyTokens } = make("refresh-de-otra", async () => pair);
+      await expect(refresh()).resolves.toBe("superseded");
+      expect(applyTokens).not.toHaveBeenCalled();
+    });
+
+    it("el rechazo de la sesión anterior no cierra la nueva", async () => {
+      const { refresh } = make("refresh-de-otra", async () => {
+        throw new ApiError({ status: 401, messageKey: "errors.unauthorized" });
+      });
+      await expect(refresh()).resolves.toBe("superseded");
+    });
+  });
+
   it("un access token recibido inválido cuenta como rechazo", async () => {
     const refresh = createRefreshSession({
       getRefreshToken: () => "refresh-1",

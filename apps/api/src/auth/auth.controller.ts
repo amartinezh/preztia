@@ -10,8 +10,9 @@ import { assertTenantActive } from '@preztiaos/domain';
 import { findAppUserForLogin } from '../tenancy/unit-of-work';
 import { tenantStatusOf } from '../tenancy/tenant-status';
 import { verifyPassword } from './password';
-import { signToken, verifyToken, TOKEN_TTL } from './jwt';
-import { loadSessionSubject } from './session-subject.reader';
+import { verifyToken } from './jwt';
+import { credentialFingerprint } from './credential-fingerprint';
+import { issueTokenPair, requireActiveSubject } from './session-tokens';
 
 /**
  * Frontera HTTP de autenticación: valida con zod (contrato), verifica credenciales
@@ -36,19 +37,23 @@ export class AuthController {
     if (user.tenantId) {
       assertTenantActive(await tenantStatusOf(user.tenantId, { fresh: true }));
     }
-    return issuePair({
-      sub: user.id,
+    return issueTokenPair(
       // El SUPER_ADMIN no tiene tenant: el claim viaja como cadena vacía (el
       // SuperAdminGuard no exige `x-tenant-id`). Los demás roles SIEMPRE tienen tenant.
-      tenantId: user.tenantId ?? '',
-      role: user.role,
-      zonePaths: user.zonePaths,
-    });
+      { userId: user.id, tenantId: user.tenantId ?? '' },
+      {
+        role: user.role,
+        zonePaths: user.zonePaths,
+        credential: credentialFingerprint(user.passwordHash),
+      },
+    );
   }
 
   /**
    * Renueva la sesión RE-VALIDANDO a su dueño: un usuario desactivado o de una empresa suspendida
-   * no renueva, y el rol y las zonas salen de su registro vigente (no de la sesión anterior).
+   * no renueva, y el rol y las zonas salen de su registro vigente (no de la sesión anterior). Si la
+   * contraseña cambió desde que se emitió el token, la sesión terminó: un token sin huella (emitido
+   * antes de que existiera) también se rechaza, porque no puede probar con qué contraseña nació.
    */
   @Post('refresh')
   @HttpCode(200)
@@ -63,31 +68,11 @@ export class AuthController {
         await tenantStatusOf(claims.tenantId, { fresh: true }),
       );
     }
-    const subject = await loadSessionSubject({
-      userId: claims.sub,
-      tenantId: claims.tenantId,
-    });
-    if (!subject || !subject.active) {
+    const owner = { userId: claims.sub, tenantId: claims.tenantId };
+    const subject = await requireActiveSubject(owner);
+    if (claims.cred !== subject.credential) {
       throw new UnauthorizedException('La sesión ya no es válida');
     }
-    return issuePair({
-      sub: claims.sub,
-      tenantId: claims.tenantId,
-      role: subject.role,
-      zonePaths: subject.zonePaths,
-    });
+    return issueTokenPair(owner, subject);
   }
-}
-
-/** Emite un access token y un refresh token a partir de la identidad del usuario. */
-function issuePair(base: {
-  sub: string;
-  tenantId: string;
-  role: string;
-  zonePaths: string[];
-}): TokenPair {
-  return {
-    accessToken: signToken({ ...base, typ: 'access' }, TOKEN_TTL.access),
-    refreshToken: signToken({ ...base, typ: 'refresh' }, TOKEN_TTL.refresh),
-  };
 }

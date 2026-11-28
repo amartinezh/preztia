@@ -1,6 +1,7 @@
 import { initContract } from "@ts-rest/core";
 import { z } from "zod";
 
+import { tokenPair } from "./auth";
 import { paginationQuery } from "./payments";
 
 const c = initContract();
@@ -84,8 +85,10 @@ export const iamUsersContract = c.router({
     path: "/me/password",
     headers: tenantHeaders,
     body: changeMyPasswordInput,
-    responses: { 204: z.object({}) },
-    summary: "Cambia la contraseña del usuario autenticado (exige la actual)",
+    // Cambiar la contraseña invalida los refresh tokens anteriores (los de otros dispositivos y el de
+    // quien la cambia): la respuesta trae el par nuevo para que esta sesión continúe.
+    responses: { 200: tokenPair },
+    summary: "Cambia la contraseña del usuario autenticado (exige la actual) y renueva su sesión",
   },
   listUsers: {
     method: "GET",

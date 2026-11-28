@@ -43,6 +43,8 @@ export type ErrorMessageKey =
   | "errors.payment.receivingBoxInactive"
   | "errors.payment.receivingBoxCurrency"
   | "errors.auth.tenantSuspended"
+  | "errors.auth.deviceClock"
+  | "password.currentWrong"
   | "errors.credit.legacyReferenceTaken"
   | "errors.credit.interestLocked"
   | "errors.credit.planInactive"
@@ -98,6 +100,8 @@ const DOMAIN_CODE_KEYS: Record<string, ErrorMessageKey> = {
   RECEIVING_BOX_CURRENCY: "errors.payment.receivingBoxCurrency",
   // Empresa suspendida por el plano de control
   TENANT_SUSPENDED: "errors.auth.tenantSuspended",
+  // Cambio de la propia contraseña
+  CURRENT_PASSWORD_MISMATCH: "password.currentWrong",
   // Bloqueo del interés (antifraude)
   INTEREST_LOCKED: "errors.credit.interestLocked",
   LEGACY_REFERENCE_TAKEN: "errors.credit.legacyReferenceTaken",

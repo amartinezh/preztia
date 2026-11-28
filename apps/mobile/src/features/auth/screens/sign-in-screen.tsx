@@ -8,6 +8,7 @@ import { useSession } from "@/core/auth/session";
 import { useZodForm } from "@/core/form/use-zod-form";
 import { isApiError } from "@/core/errors";
 import { useT } from "@/core/i18n";
+import { signInErrorKey } from "@/features/auth/sign-in-error";
 
 export function SignInScreen() {
   const { t } = useT();
@@ -25,7 +26,7 @@ export function SignInScreen() {
         await signIn(email, password);
       } catch (err) {
         setSubmitError({
-          message: isApiError(err) ? t(err.messageKey) : t("errors.unknown"),
+          message: t(signInErrorKey(err)),
           correlationId: isApiError(err) ? err.correlationId : undefined,
         });
       } finally {

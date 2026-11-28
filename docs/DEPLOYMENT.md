@@ -233,6 +233,21 @@ token, el panel Hoy/Pendientes, usuarios con nombre, la cotización y el reporte
 **Fase 2 (2026-11)** trae la migración `0072` (`app_user.display_name`): `deploy.sh` la aplica con el perfil
 `migrate` antes de levantar la API.
 
+## 10. Contraseña olvidada y release "sesión ligada a la contraseña" (2026-11, ADR #54)
+
+**Orden:** primero la API (`deploy.sh`, sin migraciones) y después la web (`publish-web.sh`): la web nueva
+espera los tokens que devuelve `POST /me/password`. Al desplegar la API **todos vuelven a iniciar sesión
+una vez** (los refresh tokens anteriores no llevan huella): confirma antes que cada persona tiene su clave.
+
+**Recuperar una cuenta sin acceso** (típicamente `SUPER_ADMIN`, que no tiene a nadie por encima). Desde tu
+máquina; pide la contraseña oculta y no toca rol, zonas ni estado:
+
+```bash
+DEPLOY_HOST=deploy@62.84.181.41 ./deploy/scripts/reset-password.sh super@preztia.co
+```
+
+Las demás cuentas se restablecen desde la app (Empresas → Administradores, o Usuarios).
+
 ## Notas de seguridad
 - Ningún servicio de datos expone puertos al host: solo Caddy. El aislamiento entre empresas lo
   garantiza además RLS en Postgres.

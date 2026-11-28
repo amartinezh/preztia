@@ -24,6 +24,9 @@ export async function applySessionTokens(tokens: StoredTokens): Promise<SessionC
   const refreshToken = tokens.refreshToken ?? authState.getRefreshToken();
   authState.set({ accessToken: tokens.accessToken, refreshToken, claims });
   await tokenStorage.save({ accessToken: tokens.accessToken, refreshToken });
+  // Si la persona salió mientras se escribía (el almacenamiento nativo es asíncrono), lo recién
+  // guardado no puede sobrevivir al cierre de sesión.
+  if (authState.getAccessToken() === null) await tokenStorage.clear();
   return claims;
 }
 

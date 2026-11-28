@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import { queryClient } from "../query";
 import { logger } from "../logger";
 import { authState } from "./auth-state";
+import { assertUsableFreshToken } from "./fresh-token";
 import { decodeSessionClaims, type SessionClaims, type UserRole } from "./jwt";
 import { applySessionTokens, msUntilRefresh, needsRefresh, REFRESH_RETRY_MS, refreshSession } from "./refresh";
 import { tokenStorage, type StoredTokens } from "./token-storage";
@@ -39,12 +40,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useMemo(
     () => async (reason: SignOutReason = "user"): Promise<void> => {
-      await tokenStorage.clear();
+      // Primero el snapshot (síncrono): una renovación en vuelo ve que la sesión cambió y descarta
+      // sus tokens en vez de resucitarla. El almacenamiento se limpia al final.
       authState.clear();
       queryClient.clear(); // no filtrar datos de un tenant a la siguiente sesión
       setClaims(null);
       setLastSignOutReason(reason);
       setStatus("unauthenticated");
+      await tokenStorage.clear();
     },
     [],
   );
@@ -68,6 +71,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () =>
       async (email: string, password: string): Promise<void> => {
         const tokens = unwrap(await api.login({ body: { email, password } }));
+        assertUsableFreshToken(tokens.accessToken);
         await applyTokens(tokens);
         setLastSignOutReason(null);
         logger.info("session_signed_in", { tenantId: authState.getTenantId() ?? undefined });
@@ -118,6 +122,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await signOut("expired");
         return;
       }
+      if (outcome === "superseded") return; // quien cambió la sesión ya fijó su estado
       setClaims(authState.getClaims());
       setStatus("authenticated");
     })();
@@ -137,7 +142,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         void refreshSession().then((outcome) => {
           if (cancelled) return;
           if (outcome === "rejected") void signOut("expired");
-          else if (outcome === "unavailable") schedule(REFRESH_RETRY_MS);
+          else if (outcome !== "refreshed") schedule(REFRESH_RETRY_MS);
         });
       }, delayMs);
     };

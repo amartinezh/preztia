@@ -28,6 +28,13 @@ describe("normalizeHttpError", () => {
     expect(normalizeHttpError(409, { code: "OTRO" }).messageKey).toBe("errors.conflict");
   });
 
+  it("la contraseña actual incorrecta no se confunde con falta de permisos", () => {
+    expect(normalizeHttpError(403, { code: "CURRENT_PASSWORD_MISMATCH" }).messageKey).toBe(
+      "password.currentWrong",
+    );
+    expect(normalizeHttpError(403, null).messageKey).toBe("errors.forbidden");
+  });
+
   it("distingue timeout de red caída", () => {
     expect(networkError(true).messageKey).toBe("errors.timeout");
     expect(networkError(false).messageKey).toBe("errors.network");

@@ -128,6 +128,9 @@ export class DeactivateUserHandler {
   }
 }
 
+/** Código estable: el cliente lo distingue de un 403 por permisos o por cuenta desactivada. */
+export const CURRENT_PASSWORD_MISMATCH = "CURRENT_PASSWORD_MISMATCH";
+
 export interface ChangeOwnPasswordCommand {
   actor: ActorContext;
   currentPassword: string;
@@ -153,7 +156,9 @@ export class ChangeOwnPasswordHandler {
     if (!credentials) throw new NotFoundError("El usuario no existe");
     if (!credentials.active) throw new ForbiddenError("La cuenta está desactivada");
     const matches = await this.hasher.verify(cmd.currentPassword, credentials.passwordHash);
-    if (!matches) throw new ForbiddenError("La contraseña actual no es correcta");
+    if (!matches) {
+      throw new ForbiddenError("La contraseña actual no es correcta", CURRENT_PASSWORD_MISMATCH);
+    }
     const updated = await this.users.update({
       tenantId: cmd.actor.tenantId,
       userId: cmd.actor.userId,
