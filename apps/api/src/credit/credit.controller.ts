@@ -42,6 +42,7 @@ import { resolveTenantCurrency } from '../tenant-config/tenant-currency';
 import { tenantToday } from '../tenant-config/tenant-timezone';
 import { TenantConfigRepository } from '../tenant-config/tenant-config.repository';
 import { withTenantTxFor } from '../tenancy/unit-of-work';
+import { assertZoneWithinScope } from '../iam/zone-scope';
 import { PaymentPlanRepository } from './plans/payment-plan.repository';
 
 const uuid = z.string().uuid();
@@ -133,6 +134,8 @@ export class CreditController {
     // (ADMIN/COORDINATOR). El COLLECTOR opera la ruta de cobro, no origina deuda.
     const reviewer = requireReviewer(authorization);
     const dto = grantCreditInput.parse(body); // validación con zod en la frontera
+    // El coordinador solo origina deuda en SU subárbol de zonas (el ADMIN, en todo el tenant).
+    await assertZoneWithinScope(tenant, reviewer, dto.zoneId);
     // La moneda la fija el servidor según la configuración del tenant, no el cliente.
     return this.handler.execute({
       ...dto,

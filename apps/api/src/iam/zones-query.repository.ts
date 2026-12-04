@@ -1,18 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import { asc } from 'drizzle-orm';
+import { asc, type SQL } from 'drizzle-orm';
 import { schema } from '@preztiaos/db';
 import type { ZoneNode } from '@preztiaos/contracts';
 import { withTenantTxFor } from '../tenancy/unit-of-work';
 
-// Read model del árbol de zonas: devuelve todas las zonas del tenant (ordenadas por path)
-// con sus coordinadores. Dos consultas + un mapa evitan el N+1 al agregar coordinadores.
+// Read model del árbol de zonas: devuelve las zonas del tenant (ordenadas por path) con sus
+// coordinadores, acotadas opcionalmente al subárbol del actor (`scope`, ver `zoneScopePredicate`).
+// Dos consultas + un mapa evitan el N+1 al agregar coordinadores.
 @Injectable()
 export class ZonesQueryRepository {
-  async listZones(input: { tenantId: string }): Promise<ZoneNode[]> {
+  async listZones(input: { tenantId: string; scope?: SQL }): Promise<ZoneNode[]> {
     return withTenantTxFor(input.tenantId, async (tx) => {
       const zones = await tx
         .select()
         .from(schema.zone)
+        .where(input.scope)
         .orderBy(asc(schema.zone.path));
       const coordinators = await tx
         .select({

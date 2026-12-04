@@ -13,7 +13,7 @@
 | Severidad | Total | Corregidos | Pendientes |
 |---|---|---|---|
 | 🔴 Crítico | 3 | 2 | 1 |
-| 🟠 Alto | 10 | 8 | 2 |
+| 🟠 Alto | 11 | 9 | 2 |
 | 🟡 Medio | 6 | 0 | 6 |
 | 🔵 Bajo / informativo | 6 | 0 | 6 |
 
@@ -21,6 +21,7 @@ Corregidos en la remediación de la semana 1 (2026-07-22): **#1, #2, #5, #7, #9*
 Corregidos durante el plan de control de campo (2026-09): **#22, #23**.
 Corregidos antes de cargar los datos de prueba completos (2026-10-20): **#6, #24**.
 Corregidos tras el incidente de acceso (2026-11-28): **#25**.
+Corregido al habilitar la renovación de créditos al coordinador (2026-12-04): **#26**.
 
 ---
 
@@ -245,6 +246,20 @@ devuelve el par nuevo para que solo continúe la sesión que hizo el cambio. El 
 (`superseded`) una renovación cuya sesión ya cambió. Cubierto por
 `credential-rotation.integration.spec.ts` y `refresh-policy.test.ts`. Sigue abierto el access token ya
 emitido, que vale hasta su expiración (15 minutos).
+
+### #26 · Otorgar crédito en una zona fuera del alcance del coordinador — ✅ CORREGIDO (2026-12-04)
+
+**Dónde:** [credit.controller.ts](../apps/api/src/credit/credit.controller.ts) · `grant` ·
+[zones.controller.ts](../apps/api/src/iam/zones.controller.ts) · `list`
+
+`POST /credits` exigía rol revisor (ADMIN o COORDINATOR) pero aceptaba cualquier `zoneId` del tenant:
+un coordinador podía otorgar (y desembolsar) un crédito en una zona ajena a su subárbol. A la vez,
+`GET /zones` era solo ADMIN, así que el coordinador veía vacío el selector de zona del formulario.
+
+**Corrección:** `grant` llama a `assertZoneWithinScope` ([zone-scope.ts](../apps/api/src/iam/zone-scope.ts)):
+fuera del subárbol responde 404 (no revela que la zona existe); el ADMIN no se filtra. `GET /zones`
+admite ADMIN y COORDINATOR, acotado con `zoneScopePredicate` (el COLLECTOR sigue con 403). Cubierto por
+`zone-scope.spec.ts` y `zones-access.spec.ts`.
 
 ## 🟡 Medios (todos ⏳ pendientes)
 

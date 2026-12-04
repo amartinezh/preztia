@@ -22,14 +22,17 @@ import {
   Spinner,
   Stack,
   Text,
+  formatMoney,
   type SelectOption,
 } from "@preztiaos/ui";
 
+import { moneyInputText } from "@/components/money-input-text";
 import { Screen } from "@/components/screen";
 import { isApiError } from "@/core/errors";
 import { useDebouncedValue } from "@/core/hooks/use-debounced-value";
 import { useT } from "@/core/i18n";
 import { newIdempotencyKey } from "@/core/ids";
+import { useAccountDetail } from "@/features/accounts/api/queries";
 import { useBorrowersInfinite, useCreateBorrower } from "@/features/borrowers/api/queries";
 import { useInterestRules } from "../hooks/use-interest-rules";
 import { usePrefilledBorrower } from "../hooks/use-prefilled-borrower";
@@ -38,6 +41,7 @@ import { useZonesList } from "@/features/zones/api/queries";
 import { useFundingBoxes, useTenantCurrency } from "@/features/cash/api/boxes-queries";
 import { FundingBoxPicker, isFundingInsufficient } from "@/features/cash/components/funding-box-picker";
 import { useGrantCredit } from "../api/queries";
+import { suggestRenewal, type RenewalSuggestion } from "../renewal-suggestion";
 
 type FieldErrors = Partial<Record<keyof GrantCreditInput, string>>;
 
@@ -68,7 +72,7 @@ const FREQUENCY_SHORT: Record<PlanFrequency, string> = {
 };
 
 export function GrantCreditScreen() {
-  const { t } = useT();
+  const { t, tf } = useT();
   const router = useRouter();
   const grant = useGrantCredit();
   const zones = useZonesList();
@@ -77,7 +81,7 @@ export function GrantCreditScreen() {
 
   // Prellenado desde Clientes ("Nuevo crédito") o desde un crédito saldado ("Abrir nuevo crédito",
   // que también trae su zona): el id manda; la cédula solo sirve para localizarlo.
-  const params = useLocalSearchParams<{ borrowerId?: string; zoneId?: string }>();
+  const params = useLocalSearchParams<{ borrowerId?: string; zoneId?: string; renewOf?: string }>();
   const prefilled = usePrefilledBorrower(params.borrowerId);
   const [borrowerChoice, setBorrowerChoice] = useState<SelectedBorrower | null>(null);
   const borrower: SelectedBorrower | null = borrowerChoice ?? prefilled.data ?? null;
@@ -99,6 +103,26 @@ export function GrantCreditScreen() {
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const { activePlans, defaultPlan, customAllowed } = rules;
+
+  // Renovación ("Abrir nuevo crédito" desde uno saldado): el crédito anterior del MISMO cliente sugiere
+  // capital y términos. Se aplica una sola vez, con los planes ya cargados, y el usuario puede cambiarlo.
+  const renewal = useAccountDetail(params.renewOf ?? "", { enabled: !!params.renewOf });
+  const previousCredit = renewal.data?.borrowerId === params.borrowerId ? renewal.data : undefined;
+  const [renewalApplied, setRenewalApplied] = useState<RenewalSuggestion["kind"] | null>(null);
+  // Ajuste de estado durante el render (sin efecto): la guarda `renewalApplied === null` lo hace una vez.
+  if (renewalApplied === null && previousCredit && !rules.loading) {
+    const suggestion = suggestRenewal(previousCredit, activePlans, customAllowed);
+    setRenewalApplied(suggestion.kind);
+    setPrincipal(moneyInputText(suggestion.principalMinor));
+    setPrincipalMinor(suggestion.principalMinor);
+    if (suggestion.kind === "plan") setPlanChoice(suggestion.planId);
+    if (suggestion.kind === "custom") {
+      setPlanChoice(CUSTOM_PLAN);
+      setInterestOverride(String(toPercent(suggestion.interestPct)));
+      setInstallmentsOverride(String(suggestion.installmentsCount));
+      setFrequencyOverride(suggestion.frequency);
+    }
+  }
 
   // Plan efectivo: el elegido por el usuario o, mientras no elija, el "por defecto" del tenant (o el
   // primero activo si "Personalizado" no está permitido).
@@ -248,6 +272,18 @@ export function GrantCreditScreen() {
         ) : null}
         {params.borrowerId && prefilled.isSuccess && prefilled.data === null && borrowerChoice === null ? (
           <Banner tone="warning" title={t("credit.new.borrower.prefillMissing")} />
+        ) : null}
+
+        {renewalApplied && previousCredit ? (
+          <Banner
+            tone="info"
+            title={tf("credit.new.renewal.suggested", {
+              amount: formatMoney(previousCredit.principalMinor, previousCredit.currency),
+              count: previousCredit.installmentsCount,
+              pct: toPercent(previousCredit.interestPct),
+            })}
+            description={renewalApplied === "principalOnly" ? t("credit.new.renewal.planUnavailable") : undefined}
+          />
         ) : null}
 
         <Field label={t("credit.new.zone")} error={errors.zoneId} required>

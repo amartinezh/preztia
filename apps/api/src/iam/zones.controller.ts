@@ -27,12 +27,14 @@ import { requireTenant } from '../auth/require-tenant';
 import { requireRole, type Session } from '../auth/require-role';
 import { ZoneDrizzleRepository } from './zones.repository';
 import { ZonesQueryRepository } from './zones-query.repository';
+import { zoneScopePredicate } from './zone-scope';
 import { UserDrizzleRepository } from './users.repository';
 
 const uuid = z.string().uuid();
 
 // La gestión de zonas es del ADMIN del tenant.
 const ADMIN_ONLY = ['ADMIN'] as const;
+const ZONE_READERS = ['ADMIN', 'COORDINATOR'] as const;
 
 /**
  * Frontera HTTP del CRUD del árbol de zonas (ADMIN). Valida con zod y delega; el dominio
@@ -63,8 +65,13 @@ export class ZonesController {
     @Headers('authorization') authorization: string | undefined,
   ) {
     const tenant = requireTenant(tenantId);
-    requireRole(authorization, ADMIN_ONLY);
-    const items = await this.queries.listZones({ tenantId: tenant });
+    // ADMIN ve todo el árbol; el COORDINATOR solo su subárbol: lo necesita para otorgar un
+    // crédito o crear un cobrador en SUS zonas (antes recibía 403 y el selector quedaba vacío).
+    const session = requireRole(authorization, ZONE_READERS);
+    const items = await this.queries.listZones({
+      tenantId: tenant,
+      scope: zoneScopePredicate(session),
+    });
     return { items };
   }
 

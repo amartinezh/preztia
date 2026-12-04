@@ -48,10 +48,11 @@ export function useAccountsList(params: AccountsListParams = {}) {
   });
 }
 
-/** Detalle de una cuenta: cabecera + cronograma de cuotas. */
-export function useAccountDetail(creditId: string) {
+/** Detalle de una cuenta: cabecera + cronograma de cuotas. `enabled: false` = aún no hay crédito que leer. */
+export function useAccountDetail(creditId: string, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: accountKeys.detail(creditId),
+    enabled: options.enabled ?? true,
     queryFn: async () =>
       unwrap(await api.getAccountDetail({ headers: tenantHeader(), params: { creditId } })),
   });

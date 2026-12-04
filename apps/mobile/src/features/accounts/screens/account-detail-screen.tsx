@@ -131,8 +131,10 @@ export function AccountDetailScreen({
           <Button
             label={t("accounts.detail.newCredit")}
             block
-            // Mismo cliente y misma zona: la persona solo elige plan, monto y caja de desembolso.
-            onPress={() => router.push(`/credit/new?borrowerId=${a.borrowerId}&zoneId=${a.zoneId}` as Href)}
+            // Mismo cliente y misma zona; `renewOf` sugiere el capital y los términos del crédito saldado.
+            onPress={() =>
+              router.push(`/credit/new?borrowerId=${a.borrowerId}&zoneId=${a.zoneId}&renewOf=${creditId}` as Href)
+            }
           />
         ) : null}
 
