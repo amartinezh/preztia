@@ -49,6 +49,7 @@ import {
   type DocumentExtractionReader,
   type TenantAssistantConfigRepository,
   type TenantResolver,
+  type TenantSettingsStore,
   type TextMessageConsumer,
   ValidateApplicationDocumentsHandler,
   type ValidationReportRepository,
@@ -74,6 +75,7 @@ import { ChannelRoutingTextSender } from '../messaging/channel-routing.text-send
 import { ChannelRoutingMediaDownloader } from '../messaging/channel-routing.media-downloader';
 import { MessagingModule } from '../messaging/messaging.module';
 import { ClientLanguageRepository } from '../tenant-config/client-language.repository';
+import { TenantConfigRepository } from '../tenant-config/tenant-config.repository';
 import { LoggingTextSender } from './text/logging-text-sender';
 import { ConversationMessageLog } from './conversation-message.log';
 import { ConversationFailureLog } from './conversation-failure.log';
@@ -227,12 +229,14 @@ import {
         PaymentPlanRepository,
         PlanOfferMessagingNotifier,
         INBOUND_MESSAGE_DEDUPLICATOR,
+        TenantConfigRepository,
       ],
       useFactory: (
         store: PlanReplyStore,
         plans: PaymentPlanStore,
         notifier: PlanOfferNotifier,
         dedup: InboundMessageDeduplicator,
+        settings: TenantSettingsStore,
       ) =>
         new RecordPlanReplyHandler(
           store,
@@ -240,6 +244,8 @@ import {
           notifier,
           dedup,
           process.env.CREDIT_CURRENCY ?? 'COP',
+          undefined, // reloj del sistema
+          settings,
         ),
     },
     // Enrutado por tipo de mensaje → adaptadores. Imagen y archivo pasan por el

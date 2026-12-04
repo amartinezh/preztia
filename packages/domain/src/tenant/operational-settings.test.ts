@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { DomainError } from "../shared/money";
-import { DEFAULT_OPERATIONAL_SETTINGS, mergeOperationalSettings } from "./operational-settings";
+import { collectionCalendarOf, DEFAULT_OPERATIONAL_SETTINGS, mergeOperationalSettings } from "./operational-settings";
 
 describe("mergeOperationalSettings — liquidación", () => {
   it("acepta un día de inicio acorde a la frecuencia", () => {
@@ -72,5 +72,19 @@ describe("mergeOperationalSettings — zona horaria de la empresa", () => {
   it("rechaza una zona inexistente o vacía (movería los cortes de todo el sistema)", () => {
     expect(() => mergeOperationalSettings(DEFAULT_OPERATIONAL_SETTINGS, { timeZone: "America/Medellin" })).toThrow(DomainError);
     expect(() => mergeOperationalSettings(DEFAULT_OPERATIONAL_SETTINGS, { timeZone: "" })).toThrow(DomainError);
+  });
+});
+
+describe("collectionCalendarOf", () => {
+  it("por defecto se cobra todos los días (no cambia los cronogramas existentes)", () => {
+    expect(collectionCalendarOf(DEFAULT_OPERATIONAL_SETTINGS)).toEqual({ skipSundays: false, holidays: "NONE" });
+  });
+
+  it("traduce los ajustes de la empresa al calendario de cobro", () => {
+    const settings = mergeOperationalSettings(DEFAULT_OPERATIONAL_SETTINGS, {
+      collectionSkipSundays: true,
+      collectionHolidays: "BR",
+    });
+    expect(collectionCalendarOf(settings)).toEqual({ skipSundays: true, holidays: "BR" });
   });
 });

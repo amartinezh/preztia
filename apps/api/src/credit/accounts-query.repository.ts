@@ -269,11 +269,17 @@ export class AccountsQueryRepository {
         schema.installment,
         eq(schema.installment.id, schema.paymentAllocation.installmentId),
       )
+      // Los abonos históricos de un crédito migrado no son cobro de hoy (ADR #45).
+      .innerJoin(
+        schema.payment,
+        eq(schema.payment.id, schema.paymentAllocation.paymentId),
+      )
       .where(
         and(
           inArray(schema.installment.creditId, creditIds),
           gte(schema.paymentAllocation.createdAt, day.start),
           lt(schema.paymentAllocation.createdAt, day.end),
+          eq(schema.payment.historical, false),
         ),
       )
       .groupBy(schema.installment.creditId);

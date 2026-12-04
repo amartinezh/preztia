@@ -1,4 +1,8 @@
-import { DEFAULT_SCHEDULE_FREQUENCY, type ScheduleFrequency } from "@preztiaos/domain";
+import {
+  DEFAULT_SCHEDULE_FREQUENCY,
+  type CollectionCalendar,
+  type ScheduleFrequency,
+} from "@preztiaos/domain";
 
 import type { ScheduledInstallment } from "./grant-credit";
 import { projectPlanSchedule } from "./plan/project-schedule";
@@ -13,6 +17,8 @@ export interface QuoteCreditInput {
   frequency?: ScheduleFrequency;
   /** Fecha de desembolso (YYYY-MM-DD): las cuotas vencen a partir del período siguiente. */
   startDate: string;
+  /** Calendario de cobro de la empresa: la cotización salta los mismos días que el otorgamiento. */
+  calendar?: CollectionCalendar;
 }
 
 export interface CreditQuote {
@@ -43,6 +49,7 @@ export function quoteCredit(input: QuoteCreditInput): CreditQuote {
       interestPct: input.interestPct,
     },
     startDate: input.startDate,
+    ...(input.calendar ? { calendar: input.calendar } : {}),
   });
   const totalDueMinor = installments.reduce((acc, i) => acc + i.amountDueMinor, 0);
   const first = installments[0]!;

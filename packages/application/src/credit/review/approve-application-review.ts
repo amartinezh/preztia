@@ -4,6 +4,7 @@ import {
   Money,
   NotFoundError,
   buildSchedule,
+  collectionCalendarOf,
   nextDecisionStatus,
   scheduleDueDates,
   type Role,
@@ -131,7 +132,11 @@ export class ApproveApplicationReviewHandler {
     const principal = Money.of(terms.principalMinor, cmd.currency);
     const schedule = buildSchedule(principal, terms.interestPct, terms.installmentsCount);
     const startDate = this.clock().toISOString().slice(0, 10);
-    const dueDates = scheduleDueDates(startDate, terms.frequency, terms.installmentsCount);
+    // Calendario de cobro de la empresa: el mismo que el cronograma que se le ofertó al cliente.
+    const calendar = this.settings
+      ? collectionCalendarOf(await this.settings.get(cmd.tenantId))
+      : undefined;
+    const dueDates = scheduleDueDates(startDate, terms.frequency, terms.installmentsCount, calendar);
     const scheduled: ScheduledInstallment[] = schedule.map((installment, idx) => ({
       ...installment,
       dueDate: dueDates[idx]!,

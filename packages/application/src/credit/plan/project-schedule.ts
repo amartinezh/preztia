@@ -2,6 +2,7 @@ import {
   Money,
   buildSchedule,
   scheduleDueDates,
+  type CollectionCalendar,
   type PaymentPlan,
 } from "@preztiaos/domain";
 
@@ -18,9 +19,16 @@ export function projectPlanSchedule(input: {
   currency: string;
   plan: Pick<PaymentPlan, "installmentsCount" | "frequency" | "interestPct">;
   startDate: string;
+  /** Calendario de cobro de la empresa; sin él se cobra todos los días. */
+  calendar?: CollectionCalendar;
 }): ScheduledInstallment[] {
   const principal = Money.of(input.principalMinor, input.currency);
   const amounts = buildSchedule(principal, input.plan.interestPct, input.plan.installmentsCount);
-  const dueDates = scheduleDueDates(input.startDate, input.plan.frequency, input.plan.installmentsCount);
+  const dueDates = scheduleDueDates(
+    input.startDate,
+    input.plan.frequency,
+    input.plan.installmentsCount,
+    input.calendar,
+  );
   return amounts.map((installment, idx) => ({ ...installment, dueDate: dueDates[idx]! }));
 }

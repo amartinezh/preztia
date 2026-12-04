@@ -14,6 +14,7 @@ import {
 import type { InterestPolicy } from "../credit/plan/interest-policy";
 import type { BackdatePolicy } from "../credit/payment/payment-date";
 import { assertValidTimeZone, DEFAULT_TIME_ZONE } from "../shared/business-time";
+import type { CollectionCalendar, HolidayCalendar } from "../credit/collection-calendar";
 
 // Ajustes operativos del tenant (configuración de cobro del legado). Tipo canónico + valores por
 // defecto + mezcla pura de un parche parcial. El esquema de BD refleja esta forma (mirror).
@@ -24,6 +25,10 @@ export interface OperationalSettings {
    * fecha de los pagos, rendición del cobrador, cartera, recordatorios y créditos migrados.
    */
   readonly timeZone: string;
+  /** Calendario de cobro: el domingo no vence cuota (ver `credit/collection-calendar`). */
+  readonly collectionSkipSundays: boolean;
+  /** Feriados nacionales en los que no vence cuota (`NONE` = ninguno). */
+  readonly collectionHolidays: HolidayCalendar;
   readonly rechargesEnabled: boolean;
   readonly manualRoute: boolean;
   /** "Bloquear fechas atrasadas": solo el ADMIN elige a mano una fecha pasada para un pago. */
@@ -113,6 +118,9 @@ export const DEFAULT_REMITTANCE_DEADLINE_HOUR = 20;
 
 export const DEFAULT_OPERATIONAL_SETTINGS: OperationalSettings = {
   timeZone: DEFAULT_TIME_ZONE,
+  // Por defecto se cobra todos los días (comportamiento histórico); cada empresa elige su calendario.
+  collectionSkipSundays: false,
+  collectionHolidays: "NONE",
   rechargesEnabled: false,
   manualRoute: false,
   blockBackdatedPayments: true,
@@ -176,6 +184,11 @@ export function backdatePolicyOf(s: OperationalSettings): BackdatePolicy {
     maxDaysBack: s.backdateMaxDays,
     relaxed: s.relaxedPaymentDates,
   };
+}
+
+/** Calendario de cobro del tenant: qué días vence cuota. */
+export function collectionCalendarOf(s: OperationalSettings): CollectionCalendar {
+  return { skipSundays: s.collectionSkipSundays, holidays: s.collectionHolidays };
 }
 
 /** Política antifraude del interés del tenant. */

@@ -51,6 +51,7 @@ function localToday(): string {
 
 const SETTLEMENT_FREQUENCIES: OperationalSettings["settlementFrequency"][] = ["WEEKLY", "BIWEEKLY", "MONTHLY"];
 const COMMISSION_BASES: OperationalSettings["commissionBase"][] = ["COLLECTED", "REMITTED", "PRINCIPAL_RECOVERED"];
+const HOLIDAY_CALENDARS: OperationalSettings["collectionHolidays"][] = ["NONE", "BR"];
 
 // Tope de días hacia atrás de la fecha de un pago (espejo del contrato: 0–30).
 const MAX_BACKDATE_DAYS = 30;
@@ -157,6 +158,16 @@ function OperationalConfigCard({ canEdit }: { canEdit: boolean }) {
       </SettingsSection>
 
       <SettingsSection title={t("config.section.credits")} description={t("config.section.creditsHint")}>
+        <ToggleSetting label={t("config.skipSundays")} hint={t("config.skipSundaysHint")} {...toggle("collectionSkipSundays")} />
+        <Field label={t("config.collectionHolidays")} hint={t("config.collectionHolidaysHint")}>
+          <Select
+            value={form.collectionHolidays}
+            options={HOLIDAY_CALENDARS.map((h) => ({ value: h, label: t(`config.collectionHolidays.${h}`) }))}
+            onChange={(v) => set("collectionHolidays", v)}
+            title={t("config.collectionHolidays")}
+            disabled={!canEdit}
+          />
+        </Field>
         <ToggleSetting label={t("config.blockInterest")} hint={t("config.blockInterestHint")} {...toggle("blockInterestChange")} />
         {form.blockInterestChange ? (
           <ToggleSetting

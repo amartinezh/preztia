@@ -1,11 +1,13 @@
 import {
   assertOfferTransition,
+  collectionCalendarOf,
   isOfferExpired,
   parseAcceptance,
   parsePlanSelection,
   type PlanOfferStatus,
   type TextMessage,
 } from "@preztiaos/domain";
+import type { TenantSettingsStore } from "../../tenant/settings";
 
 import type { InboundMessageDeduplicator } from "../application/ports";
 import type { PaymentPlanStore } from "./ports";
@@ -62,6 +64,8 @@ export class RecordPlanReplyHandler {
     private readonly dedup: InboundMessageDeduplicator,
     private readonly currency: string,
     private readonly clock: () => Date = () => new Date(),
+    /** Ajustes de la empresa: el cronograma enviado salta sus días sin cobro (sin él, todos los días). */
+    private readonly settings?: TenantSettingsStore,
   ) {}
 
   /** @returns `true` si el mensaje se atendió como respuesta a la oferta (no debe ir al asistente). */
@@ -119,6 +123,9 @@ export class RecordPlanReplyHandler {
       currency: this.currency,
       plan,
       startDate: this.clock().toISOString().slice(0, 10),
+      ...(this.settings
+        ? { calendar: collectionCalendarOf(await this.settings.get(offer.tenantId)) }
+        : {}),
     });
     await this.notifier.sendScheduleForAcceptance({
       ...recipient,

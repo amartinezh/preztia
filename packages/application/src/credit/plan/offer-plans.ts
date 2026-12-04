@@ -2,7 +2,9 @@ import {
   ConflictError,
   NotFoundError,
   assertOfferTransition,
+  collectionCalendarOf,
   offerExpiryFrom,
+  type CollectionCalendar,
   type PaymentPlan,
   type PlanOfferStatus,
 } from "@preztiaos/domain";
@@ -127,7 +129,7 @@ export class OfferPlansHandler {
     if (config.clientChoosesPlan) {
       return this.offerMenu(cmd, snapshot, offerExpiresAt);
     }
-    return this.offerDefaultForAcceptance(cmd, snapshot, offerExpiresAt, now);
+    return this.offerDefaultForAcceptance(cmd, snapshot, offerExpiresAt, now, collectionCalendarOf(config));
   }
 
   /** Toggle ON: envía el menú de planes activos y espera selección del cliente. */
@@ -165,6 +167,7 @@ export class OfferPlansHandler {
     snapshot: PlanOfferSnapshot,
     offerExpiresAt: Date,
     now: Date,
+    calendar: CollectionCalendar,
   ): Promise<OfferPlansResult> {
     const plan = await this.plans.findDefault(cmd.tenantId);
     if (!plan) throw new ConflictError("No hay plan por defecto configurado", "NO_DEFAULT_PLAN");
@@ -174,6 +177,7 @@ export class OfferPlansHandler {
       currency: cmd.currency,
       plan,
       startDate: now.toISOString().slice(0, 10),
+      calendar,
     });
 
     assertOfferTransition(snapshot.planOffer, "OFFER", "AWAITING_ACCEPTANCE");

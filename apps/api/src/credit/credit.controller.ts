@@ -11,6 +11,10 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import {
+  collectionCalendarOf,
+  type CollectionCalendar,
+} from '@preztiaos/domain';
+import {
   GrantCreditHandler,
   RegisterMigratedCreditHandler,
   quoteCredit,
@@ -66,6 +70,8 @@ export class CreditController {
   private readonly migrateHandler = new RegisterMigratedCreditHandler(
     new MigratedCreditRepository(),
   );
+  // Calendario de cobro de la empresa (domingos/feriados sin cuota): lo usan cotizar, otorgar y migrar.
+  private readonly settings = new TenantConfigRepository();
   private readonly queries = new CreditQueryRepository();
   private readonly accounts = new AccountsQueryRepository();
 
@@ -111,6 +117,7 @@ export class CreditController {
       ...(dto.frequency ? { frequency: dto.frequency } : {}),
       startDate,
       currency: await resolveTenantCurrency(tenant),
+      calendar: await this.collectionCalendar(tenant),
     });
   }
 
@@ -135,6 +142,7 @@ export class CreditController {
       grantedByRole: reviewer.role,
       // El crédito empieza HOY según la empresa (misma fecha que muestra la cotización).
       startDate: await withTenantTxFor(tenant, (tx) => tenantToday(tx, tenant)),
+      collectionCalendar: await this.collectionCalendar(tenant),
     });
   }
 
@@ -162,7 +170,14 @@ export class CreditController {
       legacyReference: dto.legacyReference ?? null,
       payments: dto.payments,
       migratedBy: admin.userId,
+      collectionCalendar: await this.collectionCalendar(tenant),
     });
+  }
+
+  private async collectionCalendar(
+    tenantId: string,
+  ): Promise<CollectionCalendar> {
+    return collectionCalendarOf(await this.settings.get(tenantId));
   }
 
   @Get('accounts')

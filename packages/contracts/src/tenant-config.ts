@@ -10,6 +10,9 @@ export const operationalSettings = z.object({
   // Zona horaria IANA de la EMPRESA: el "hoy" y los cortes de todo el sistema (liquidación, fecha de
   // los pagos, rendición, cartera, recordatorios, migrados). El dominio valida que exista.
   timeZone: z.string().min(1).max(64),
+  // Calendario de cobro: el domingo y/o los feriados nacionales no vence cuota (el cronograma los salta).
+  collectionSkipSundays: z.boolean(),
+  collectionHolidays: z.enum(["NONE", "BR"]),
   rechargesEnabled: z.boolean(),
   manualRoute: z.boolean(),
   // Fechas atrasadas de pagos: con el bloqueo, solo el ADMIN elige una fecha pasada a mano (la

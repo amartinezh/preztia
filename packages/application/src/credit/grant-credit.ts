@@ -6,6 +6,7 @@ import {
   assertCanReceiveCredit,
   buildSchedule,
   scheduleDueDates,
+  type CollectionCalendar,
   type Installment,
   type Role,
   type ScheduleFrequency,
@@ -84,6 +85,11 @@ export interface GrantCreditCommand {
    * del crédito y base del cronograma. Lo resuelve la frontera; sin él se cae al día UTC.
    */
   startDate?: string;
+  /**
+   * Calendario de cobro de la EMPRESA (domingos/feriados sin cuota). Lo resuelve la frontera desde
+   * los ajustes; sin él se cobra todos los días.
+   */
+  collectionCalendar?: CollectionCalendar;
 }
 
 export class GrantCreditHandler {
@@ -107,7 +113,7 @@ export class GrantCreditHandler {
     const schedule = buildSchedule(principal, cmd.interestPct, cmd.installmentsCount);
     const frequency = cmd.frequency ?? DEFAULT_SCHEDULE_FREQUENCY;
     const startDate = cmd.startDate ?? new Date().toISOString().slice(0, 10);
-    const dueDates = scheduleDueDates(startDate, frequency, cmd.installmentsCount);
+    const dueDates = scheduleDueDates(startDate, frequency, cmd.installmentsCount, cmd.collectionCalendar);
     const scheduled: ScheduledInstallment[] = schedule.map((installment, idx) => ({
       ...installment,
       dueDate: dueDates[idx]!,

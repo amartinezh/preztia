@@ -6,6 +6,7 @@ import {
   localHourInstant,
   planMigratedCredit,
   scheduleDueDates,
+  type CollectionCalendar,
   type HistoricalPayment,
   type PaymentAllocation,
   type PortfolioInstallment,
@@ -36,6 +37,8 @@ export interface RegisterMigratedCreditCommand {
   readonly payments: readonly HistoricalPayment[];
   /** ADMIN que carga el crédito (queda en la auditoría). */
   readonly migratedBy: string;
+  /** Calendario de cobro de la empresa (domingos/feriados sin cuota); sin él, todos los días. */
+  readonly collectionCalendar?: CollectionCalendar;
 }
 
 export interface MigratedPayment {
@@ -96,7 +99,7 @@ export class RegisterMigratedCreditHandler {
       cmd.interestPct,
       cmd.installmentsCount,
     );
-    const dueDates = scheduleDueDates(cmd.startDate, cmd.frequency, cmd.installmentsCount);
+    const dueDates = scheduleDueDates(cmd.startDate, cmd.frequency, cmd.installmentsCount, cmd.collectionCalendar);
     // Ids generados aquí: el reparto de los abonos históricos se calcula en el dominio, antes de persistir.
     const installments: PortfolioInstallment[] = schedule.map((item, idx) => ({
       id: randomUUID(),

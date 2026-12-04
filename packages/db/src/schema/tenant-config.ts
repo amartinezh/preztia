@@ -8,6 +8,10 @@ export const aiProvider = pgEnum("ai_provider", ["GEMINI", "OPENAI", "CLAUDE"]);
 // legado). Dinero en unidades menores; comisión en base-mil (200 = 20%) como el interés.
 export interface OperationalSettings {
   readonly timeZone: string; // Zona horaria IANA de la EMPRESA: define el "hoy" y los cortes de todo el sistema
+  // Calendario de cobro (domingo / feriados nacionales sin cuota). Opcionales: no están en el DEFAULT
+  // de la columna; el dominio los completa con sus valores por defecto al leer.
+  readonly collectionSkipSundays?: boolean;
+  readonly collectionHolidays?: "NONE" | "BR";
   readonly rechargesEnabled: boolean; // Activar Recargos
   readonly manualRoute: boolean; // Ruta Manual
   readonly blockBackdatedPayments: boolean; // Bloquear fechas atrasadas (solo el ADMIN fecha pagos a mano)

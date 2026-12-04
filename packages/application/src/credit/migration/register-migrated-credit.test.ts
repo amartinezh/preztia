@@ -53,6 +53,25 @@ describe("RegisterMigratedCreditHandler", () => {
     expect(saved.payments[0]!.paidAt.toISOString()).toBe("2026-08-10T17:00:00.000Z");
   });
 
+  it("con calendario de cobro, ninguna cuota diaria vence en domingo ni en feriado nacional", async () => {
+    const store = new FakeStore();
+    const afterSchedule = new Date("2026-12-04T15:00:00.000Z");
+    await new RegisterMigratedCreditHandler(store, () => afterSchedule).execute({
+      ...cmd,
+      frequency: "DAILY",
+      installmentsCount: 20,
+      startDate: "2026-11-03",
+      payments: [],
+      collectionCalendar: { skipSundays: true, holidays: "BR" },
+    });
+    const saved = store.saved[0]!;
+    const dueDates = saved.installments.map((i) => i.dueDate);
+    expect(dueDates[0]).toBe("2026-11-04");
+    expect(dueDates).not.toContain("2026-11-08"); // domingo
+    expect(dueDates).not.toContain("2026-11-20"); // Consciência Negra
+    expect(saved.credit).toMatchObject({ endDate: "2026-11-27" });
+  });
+
   it("un abono de hoy no queda con hora futura", async () => {
     const store = new FakeStore();
     await new RegisterMigratedCreditHandler(store, () => NOW).execute({
