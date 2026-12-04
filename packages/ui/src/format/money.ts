@@ -36,6 +36,31 @@ export function formatMoney(amountMinor: number, currency: string, locale: strin
   }
 }
 
+/**
+ * Versión corta para espacios estrechos (celdas del cronograma): símbolo local ("R$", "$") y sin
+ * centavos cuando el monto es entero ("R$ 60", "R$ 30,50"). Mismo locale por defecto que `formatMoney`.
+ */
+export function formatMoneyCompact(
+  amountMinor: number,
+  currency: string,
+  locale: string = defaultMoneyLocale,
+): string {
+  const major = minorToMajor(amountMinor);
+  const fractionDigits = Number.isInteger(major) ? 0 : DEFAULT_FRACTION_DIGITS;
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      currencyDisplay: "narrowSymbol",
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    }).format(major);
+  } catch {
+    // Runtime sin `narrowSymbol` (o sin datos de la moneda): el formato completo nunca falla.
+    return formatMoney(amountMinor, currency, locale);
+  }
+}
+
 /** Convierte un monto en unidad mayor (lo que teclea el usuario) a entero menor. */
 export function majorToMinor(amountMajor: number, fractionDigits = DEFAULT_FRACTION_DIGITS): number {
   return Math.round(amountMajor * 10 ** fractionDigits);

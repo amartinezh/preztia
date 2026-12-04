@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatMoney,
+  formatMoneyCompact,
   getDefaultMoneyLocale,
   majorToMinor,
   minorToMajor,
@@ -59,6 +60,22 @@ describe("money formatting", () => {
  *   Entonces obtiene el entero en unidades menores exacto
  *   Y cualquier texto ambiguo o inválido se rechaza (null) en vez de convertirse en silencio.
  */
+describe("formatMoneyCompact", () => {
+  // Normaliza el espacio duro que `Intl` pone entre símbolo y número.
+  const plain = (text: string) => text.replace(/\s/g, " ");
+
+  it("usa el símbolo local y omite los centavos en montos enteros", () => {
+    expect(plain(formatMoneyCompact(6_000, "BRL", "es-CO"))).toBe("R$ 60");
+    expect(plain(formatMoneyCompact(3_600, "BRL", "pt-BR"))).toBe("R$ 36");
+    expect(plain(formatMoneyCompact(4_200_000, "COP", "es-CO"))).toBe("$ 42.000");
+  });
+
+  it("conserva los centavos cuando los hay (nunca redondea dinero)", () => {
+    expect(plain(formatMoneyCompact(3_050, "BRL", "es-CO"))).toBe("R$ 30,50");
+    expect(plain(formatMoneyCompact(1, "BRL", "pt-BR"))).toBe("R$ 0,01");
+  });
+});
+
 describe("parseMoneyInput", () => {
   it("lee enteros con y sin separador de miles", () => {
     expect(parseMoneyInput("20000")).toBe(2_000_000);

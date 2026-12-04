@@ -16,6 +16,8 @@ import { newIdempotencyKey } from "@/core/ids";
 import { enqueue } from "@/core/offline/queue";
 import { isApiError } from "@/core/errors";
 import { creditKeys } from "@/features/credit/api/queries";
+import { accountKeys } from "@/features/accounts/api/queries";
+import { dashboardKeys } from "@/features/dashboard/api/queries";
 import { cashBoxKeys } from "@/features/cash/api/boxes-queries";
 import { collectionTodayKeys } from "@/features/collections/api/today-queries";
 import { remittanceKeys } from "@/features/remittances/api/queries";
@@ -176,6 +178,10 @@ export function useRegisterCashPayment() {
     onSuccess: (_res, { creditId }) => {
       void qc.invalidateQueries({ queryKey: paymentKeys.list(creditId) });
       void qc.invalidateQueries({ queryKey: creditKeys.portfolio(creditId) });
+      // El cronograma, los abonos, la deuda y el atraso del crédito (detalle y listados de cartera)
+      // y las cifras del inicio cambian en el acto: sin esto se veían los datos viejos hasta recargar.
+      void qc.invalidateQueries({ queryKey: accountKeys.all });
+      void qc.invalidateQueries({ queryKey: dashboardKeys.all });
       // El cobro entró a la caja de ruta: saldos, "efectivo en poder" y la rendición cambian.
       void qc.invalidateQueries({ queryKey: cashBoxKeys.all });
       void qc.invalidateQueries({ queryKey: remittanceKeys.all });

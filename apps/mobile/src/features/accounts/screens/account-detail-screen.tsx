@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import type { AccountDetail } from "@preztiaos/contracts";
 import {
@@ -13,6 +13,7 @@ import {
   Text,
   formatDate,
   formatMoney,
+  formatMoneyCompact,
   formatShortDate,
   useToast,
 } from "@preztiaos/ui";
@@ -89,6 +90,9 @@ export function AccountDetailScreen({
   const a = account;
   const interest = `${(a.interestPct / BASE_THOUSAND_TO_PERCENT).toFixed(1)}%`;
   const reviewer = can(role, "application:review");
+  const canRegisterPayment = can(role, "payment:register");
+  // Atajo: tocar una cuota sin pagar abre "Registrar pago" con lo necesario para cubrirla.
+  const payThrough = (seq: number) => router.push(`/payment/${creditId}?through=${seq}` as Href);
 
   return (
     <Screen>
@@ -111,7 +115,7 @@ export function AccountDetailScreen({
           </Stack>
         </Card>
 
-        {can(role, "payment:register") ? (
+        {canRegisterPayment ? (
           <Button
             label={t("payments.register")}
             block
@@ -121,20 +125,44 @@ export function AccountDetailScreen({
 
         <Stack gap="sm">
           <Text variant="heading">{t("accounts.detail.schedule")}</Text>
+          {canRegisterPayment && a.outstandingMinor > 0 ? (
+            <Text variant="caption" tone="muted">
+              {t("accounts.detail.tapToPay")}
+            </Text>
+          ) : null}
           <View className="flex-row flex-wrap gap-2">
             {a.installments.map((inst) => {
               const due = formatShortDate(inst.dueDate, locale);
               const statusLabel = t(`credit.installment.${inst.status}` as MessageKey);
-              return (
-                <View
-                  key={inst.seq}
-                  accessibilityLabel={`${inst.seq} · ${due} · ${statusLabel}`}
-                  className={`w-[72px] items-center rounded-lg p-2 ${CELL_BG[inst.status]}`}
-                >
+              const amount = formatMoneyCompact(inst.amountDueMinor, a.currency);
+              const payable = canRegisterPayment && inst.status !== "PAID";
+              const cell = (
+                <>
                   <Text variant="label">{inst.seq}</Text>
                   <Text variant="caption" tone="muted">
                     {due}
                   </Text>
+                  <Text variant="caption" tone="muted" numberOfLines={1} className="text-[10px] font-medium">
+                    {amount}
+                  </Text>
+                </>
+              );
+              const label = `${inst.seq} · ${due} · ${amount} · ${statusLabel}`;
+              const cellClass = `w-[72px] items-center rounded-lg p-2 ${CELL_BG[inst.status]}`;
+              return payable ? (
+                <Pressable
+                  key={inst.seq}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  accessibilityHint={t("accounts.detail.tapToPay")}
+                  onPress={() => payThrough(inst.seq)}
+                  className={`${cellClass} active:opacity-70`}
+                >
+                  {cell}
+                </Pressable>
+              ) : (
+                <View key={inst.seq} accessibilityLabel={label} className={cellClass}>
+                  {cell}
                 </View>
               );
             })}

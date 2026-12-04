@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import type { AccountDetail } from "@preztiaos/contracts";
@@ -9,9 +9,10 @@ import {
   Card,
   Field,
   formatMoney,
-  minorToMajor,
+  formatShortDate,
   MoneyInput,
   MoneyText,
+  parseMoneyInput,
   Row,
   Skeleton,
   Stack,
@@ -19,12 +20,14 @@ import {
   useToast,
 } from "@preztiaos/ui";
 
+import { moneyInputText } from "@/components/money-input-text";
 import { Screen } from "@/components/screen";
 import { useSession } from "@/core/auth/session";
 import { isApiError } from "@/core/errors";
 import { newIdempotencyKey } from "@/core/ids";
 import { useT } from "@/core/i18n";
 import { useAccountDetail } from "@/features/accounts/api/queries";
+import { amountToCoverThrough } from "@/features/accounts/installment-quick-pay";
 import { useMyCashBox } from "@/features/cash/api/boxes-queries";
 import { FundingBoxPicker } from "@/features/cash/components/funding-box-picker";
 import { useRegisterCashPayment } from "../api/queries";
@@ -37,14 +40,8 @@ const RECEIVING_BOX_KEYS = {
   empty: "payments.receivingBoxEmpty",
 } as const;
 
-/** Texto editable a partir de un monto en unidades menores (coma decimal, sin ceros inútiles). */
-function amountText(amountMinor: number): string {
-  const major = minorToMajor(amountMinor);
-  return Number.isInteger(major) ? String(major) : major.toFixed(2).replace(".", ",");
-}
-
-export function RegisterPaymentScreen({ creditId }: { creditId: string }) {
-  const { t, tf } = useT();
+export function RegisterPaymentScreen({ creditId, throughSeq }: { creditId: string; throughSeq?: number }) {
+  const { t, tf, locale } = useT();
   const router = useRouter();
   const toast = useToast();
   const { role } = useSession();
@@ -55,7 +52,22 @@ export function RegisterPaymentScreen({ creditId }: { creditId: string }) {
   const isCollector = role === "COLLECTOR";
 
   const [amount, setAmount] = useState("");
-  const [amountMinor, setAmountMinor] = useState<number | null>(null);
+  // El monto se LEE del texto (una sola fuente): lo tecleado y lo que pone un chip valen igual, y
+  // lo que se envía es siempre lo que muestra "= BRL …" debajo del campo.
+  const amountMinor = parseMoneyInput(amount);
+
+  // Atajo desde el cronograma: se llega con la cuota tocada y el monto se prellena UNA vez, con
+  // los datos del crédito ya cargados, para cubrir hasta esa cuota. Después la persona lo puede editar.
+  const throughInstallment = throughSeq
+    ? account.data?.installments.find((i) => i.seq === throughSeq)
+    : undefined;
+  const coverMinor = throughSeq && account.data ? amountToCoverThrough(account.data.installments, throughSeq) : 0;
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current || coverMinor <= 0) return;
+    prefilled.current = true;
+    setAmount(moneyInputText(coverMinor));
+  }, [coverMinor]);
   // Día del pago elegido a mano (solo quien puede); null = hoy.
   const [paidOn, setPaidOn] = useState<string | null>(null);
   const [cashBoxId, setCashBoxId] = useState<string | null>(null);
@@ -127,7 +139,6 @@ export function RegisterPaymentScreen({ creditId }: { creditId: string }) {
           <MoneyInput
             value={amount}
             onChangeText={setAmount}
-            onChangeAmount={setAmountMinor}
             currency={currency}
             invalidLabel={t("money.invalid")}
             accessibilityLabel={t("common.amount")}
@@ -136,10 +147,19 @@ export function RegisterPaymentScreen({ creditId }: { creditId: string }) {
           />
         </Field>
 
+        {throughInstallment && coverMinor > 0 && amountMinor === coverMinor ? (
+          <Text variant="caption" tone="muted">
+            {tf("payments.throughInstallment", {
+              seq: String(throughInstallment.seq),
+              date: formatShortDate(throughInstallment.dueDate, locale),
+            })}
+          </Text>
+        ) : null}
+
         {account.data ? (
           <QuickAmountChips
             account={account.data}
-            onPick={(minor) => setAmount(amountText(minor))}
+            onPick={(minor) => setAmount(moneyInputText(minor))}
           />
         ) : null}
 
