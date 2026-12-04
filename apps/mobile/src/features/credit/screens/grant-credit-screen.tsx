@@ -75,12 +75,13 @@ export function GrantCreditScreen() {
   const rules = useInterestRules();
   const currency = useTenantCurrency();
 
-  // Prellenado desde Clientes ("Nuevo crédito"): el id manda; la cédula solo sirve para localizarlo.
-  const params = useLocalSearchParams<{ borrowerId?: string }>();
+  // Prellenado desde Clientes ("Nuevo crédito") o desde un crédito saldado ("Abrir nuevo crédito",
+  // que también trae su zona): el id manda; la cédula solo sirve para localizarlo.
+  const params = useLocalSearchParams<{ borrowerId?: string; zoneId?: string }>();
   const prefilled = usePrefilledBorrower(params.borrowerId);
   const [borrowerChoice, setBorrowerChoice] = useState<SelectedBorrower | null>(null);
   const borrower: SelectedBorrower | null = borrowerChoice ?? prefilled.data ?? null;
-  const [zoneId, setZoneId] = useState("");
+  const [zoneId, setZoneId] = useState(params.zoneId ?? "");
   // `null` significa "aún no elegí": cae al plan por defecto del tenant hasta que el usuario elija.
   const [planChoice, setPlanChoice] = useState<string | null>(null);
   // Texto tecleado y monto leído en unidades menores (`null` = vacío o no es un monto).

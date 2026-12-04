@@ -3,6 +3,7 @@ import { Pressable, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import type { AccountDetail } from "@preztiaos/contracts";
 import {
+  Banner,
   Button,
   Card,
   ErrorState,
@@ -90,7 +91,9 @@ export function AccountDetailScreen({
   const a = account;
   const interest = `${(a.interestPct / BASE_THOUSAND_TO_PERCENT).toFixed(1)}%`;
   const reviewer = can(role, "application:review");
-  const canRegisterPayment = can(role, "payment:register");
+  // Saldado = el cliente pagó todo: no hay nada que cobrar y se le puede abrir otro crédito de inmediato.
+  const settled = a.status === "SETTLED";
+  const canRegisterPayment = can(role, "payment:register") && !settled;
   // Atajo: tocar una cuota sin pagar abre "Registrar pago" con lo necesario para cubrirla.
   const payThrough = (seq: number) => router.push(`/payment/${creditId}?through=${seq}` as Href);
 
@@ -120,6 +123,16 @@ export function AccountDetailScreen({
             label={t("payments.register")}
             block
             onPress={() => router.push(`/payment/${creditId}` as Href)}
+          />
+        ) : null}
+
+        {settled ? <Banner tone="success" title={t("accounts.detail.settled")} /> : null}
+        {settled && can(role, "credit:create") ? (
+          <Button
+            label={t("accounts.detail.newCredit")}
+            block
+            // Mismo cliente y misma zona: la persona solo elige plan, monto y caja de desembolso.
+            onPress={() => router.push(`/credit/new?borrowerId=${a.borrowerId}&zoneId=${a.zoneId}` as Href)}
           />
         ) : null}
 
@@ -179,7 +192,8 @@ export function AccountDetailScreen({
           </View>
         </Stack>
 
-        {reviewer ? <CollectionSection creditId={creditId} /> : null}
+        {/* La gestión de cobro (recordatorio por WhatsApp) solo existe mientras hay deuda viva. */}
+        {reviewer && a.status === "ACTIVE" ? <CollectionSection creditId={creditId} /> : null}
 
         {/* Historial de visitas y observaciones del cobrador (revisor: admin/coordinador). */}
         {reviewer ? <CollectionLogSection creditId={creditId} /> : null}
