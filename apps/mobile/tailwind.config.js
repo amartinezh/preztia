@@ -24,6 +24,10 @@ module.exports = {
           950: "#1e1b4b",
         },
       },
+      // Eje de la app en escritorio (debe coincidir con `maxAppWidth` de packages/ui/src/tokens).
+      maxWidth: {
+        app: "1200px",
+      },
       fontFamily: {
         sans: ["var(--font-display)"],
         mono: ["var(--font-mono)"],

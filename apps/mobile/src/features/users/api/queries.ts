@@ -1,6 +1,7 @@
 import {
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import type { CreateUserInput, UserSummary } from "@preztiaos/contracts";
@@ -8,11 +9,28 @@ import type { CreateUserInput, UserSummary } from "@preztiaos/contracts";
 import { api, tenantHeader, unwrap } from "@/core/api/client";
 
 const PAGE_SIZE = 20;
+// El nombre de la empresa y el propio cambian rara vez: la cabecera no los vuelve a pedir en cada pantalla.
+const PROFILE_STALE_MS = 10 * 60 * 1000;
 
 export const userKeys = {
   all: ["users"] as const,
   list: (role?: string) => [...userKeys.all, "list", role ?? "all"] as const,
+  // Bajo `all`: editar usuarios (p. ej. el propio nombre visible) también refresca la cabecera.
+  me: () => [...userKeys.all, "me"] as const,
 };
+
+/**
+ * Perfil de la sesión para la cabecera: nombre visible y nombre de la empresa. Solo para roles con
+ * empresa (`enabled`): el SUPER_ADMIN no tiene tenant. La caché se vacía al cerrar sesión.
+ */
+export function useMyProfile(enabled: boolean) {
+  return useQuery({
+    queryKey: userKeys.me(),
+    queryFn: async () => unwrap(await api.getMyProfile({ headers: tenantHeader() })),
+    enabled,
+    staleTime: PROFILE_STALE_MS,
+  });
+}
 
 /** Lista paginada de usuarios del tenant, opcionalmente filtrada por rol. */
 export function useUsersList(role?: UserSummary["role"]) {

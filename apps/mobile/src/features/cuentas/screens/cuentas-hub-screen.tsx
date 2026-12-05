@@ -63,32 +63,35 @@ export function CuentasHubScreen() {
 
   return (
     <View className="flex-1 bg-white dark:bg-zinc-950">
+      {/* El borde cruza toda la pantalla; los segmentos siguen el eje de la app (como la barra). */}
       {segments.length > 1 ? (
-        <View className="border-b border-zinc-200 px-4 py-2 dark:border-zinc-800">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <Row gap="sm">
-              {segments.map((s) => {
-                const isActive = s.key === current?.key;
-                return (
-                  <Pressable
-                    key={s.key}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: isActive }}
-                    onPress={() => router.setParams({ tab: s.key })}
-                    className={`min-h-[40px] justify-center rounded-full border px-4 ${
-                      isActive
-                        ? "border-brand-600 bg-brand-50 dark:bg-zinc-800"
-                        : "border-zinc-200 dark:border-zinc-700"
-                    }`}
-                  >
-                    <Text variant="label" tone={isActive ? "primary" : "muted"}>
-                      {s.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </Row>
-          </ScrollView>
+        <View className="border-b border-zinc-200 py-2 dark:border-zinc-800">
+          <View className="mx-auto w-full max-w-app px-4">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <Row gap="sm">
+                {segments.map((s) => {
+                  const isActive = s.key === current?.key;
+                  return (
+                    <Pressable
+                      key={s.key}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isActive }}
+                      onPress={() => router.setParams({ tab: s.key })}
+                      className={`min-h-[40px] justify-center rounded-full border px-4 ${
+                        isActive
+                          ? "border-brand-600 bg-brand-50 dark:bg-zinc-800"
+                          : "border-zinc-200 dark:border-zinc-700"
+                      }`}
+                    >
+                      <Text variant="label" tone={isActive ? "primary" : "muted"}>
+                        {s.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </Row>
+            </ScrollView>
+          </View>
         </View>
       ) : null}
       <View className="flex-1">{current?.render()}</View>

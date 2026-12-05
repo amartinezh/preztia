@@ -39,7 +39,7 @@ export function VisitsScreen() {
   const [tab, setTab] = useState<VisitStatus>("pending");
 
   return (
-    <Screen>
+    <Screen wide>
       <Stack gap="lg">
         <Text variant="subtitle">{t("visits.title")}</Text>
 

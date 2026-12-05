@@ -69,7 +69,7 @@ export function ApplicationsReviewScreen() {
         data={items}
         keyExtractor={(a) => a.id}
         className="flex-1"
-        contentContainerClassName="mx-auto w-full max-w-[880px] gap-3 p-4"
+        contentContainerClassName="mx-auto w-full max-w-app gap-3 p-4"
         ListHeaderComponent={
           <Stack gap="sm" className="pb-2">
             <Row className="justify-between">

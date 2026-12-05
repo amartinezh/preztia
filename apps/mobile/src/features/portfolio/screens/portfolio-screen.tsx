@@ -3,6 +3,8 @@ import { FlatList, Pressable, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import type { CreditStatus } from "@preztiaos/contracts";
 import {
+  ActionMenu,
+  type ActionMenuItem,
   Badge,
   Button,
   Input,
@@ -13,8 +15,10 @@ import {
   Spinner,
   Stack,
   Text,
+  useBreakpoint,
 } from "@preztiaos/ui";
 
+import { NavIcon, type NavIconName } from "@/components/app-shell/nav-icon";
 import { useSession } from "@/core/auth/session";
 import { can } from "@/core/auth/authorization";
 import { csvDownloadAvailable, downloadCsv } from "@/core/export/download-csv";
@@ -36,6 +40,15 @@ const FILTERS: { value: Filter; key: "cartera.filter.all" | "cartera.filter.acti
   { value: "SETTLED", key: "cartera.filter.settled" },
 ];
 
+const ACTION_ICON_SIZE = 18;
+
+/** Glifo de línea para un botón o una opción de menú (el color lo decide el componente). */
+function actionIcon(name: NavIconName) {
+  return function renderActionIcon(color: string) {
+    return <NavIcon name={name} size={ACTION_ICON_SIZE} color={color} />;
+  };
+}
+
 /**
  * Cartera unificada (#7): un cliente solicita un crédito; si se aprueba entra aquí. Fusiona la
  * antigua lista de "Créditos" y la vista de "Cuentas" en una sola pantalla con filtros por
@@ -46,6 +59,7 @@ export function PortfolioScreen() {
   const { t, tf } = useT();
   const router = useRouter();
   const { role } = useSession();
+  const { isAtLeast } = useBreakpoint();
   const exportCsv = useExportAccounts();
   const [search, setSearch] = useState("");
   // Lo tecleado viaja al servidor cuando la persona deja de escribir (una petición, no una por tecla).
@@ -68,6 +82,74 @@ export function PortfolioScreen() {
   });
 
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
+
+  // Jerarquía de acciones: UNA primaria (Nuevo crédito); Mapa y Rutas como secundarias con ícono;
+  // las de uso ocasional (exportar, cargar migrado) bajo "Más". Desde `md` van en la fila del
+  // título; en el teléfono la primaria queda junto al título y las secundarias debajo, de modo
+  // que la fila nunca se desborda de la columna.
+  const inlineActions = isAtLeast("md");
+  const moreItems: ActionMenuItem[] = [
+    ...(canExport
+      ? [
+          {
+            key: "export",
+            label: t("accounts.export"),
+            icon: actionIcon("download"),
+            disabled: exportCsv.isPending,
+            onSelect: runExport,
+          },
+        ]
+      : []),
+    ...(canMigrate
+      ? [
+          {
+            key: "migrate",
+            label: t("migrate.open"),
+            icon: actionIcon("upload"),
+            onSelect: () => router.push("/credit/migrate" as Href),
+          },
+        ]
+      : []),
+  ];
+  const hasSecondaryActions = canRemind || moreItems.length > 0;
+  const secondaryActions = (
+    <>
+      {canRemind ? (
+        <Button
+          label={t("cartera.action.map")}
+          accessibilityLabel={t("map.title")}
+          variant="ghost"
+          size="sm"
+          icon={actionIcon("map")}
+          onPress={() => router.push("/collection-map" as Href)}
+        />
+      ) : null}
+      {canRemind ? (
+        <Button
+          label={t("cartera.action.routes")}
+          accessibilityLabel={t("route.title")}
+          variant="ghost"
+          size="sm"
+          icon={actionIcon("route")}
+          onPress={() => router.push("/collection-routes" as Href)}
+        />
+      ) : null}
+      <ActionMenu
+        label={t("common.more")}
+        icon={actionIcon("more")}
+        closeLabel={t("common.close")}
+        items={moreItems}
+      />
+    </>
+  );
+  const primaryAction = canCreate ? (
+    <Button
+      label={t("cartera.new")}
+      size="sm"
+      icon={actionIcon("plus")}
+      onPress={() => router.push("/credit/new" as Href)}
+    />
+  ) : null;
   // Total del servidor para el filtro/búsqueda vigente (no solo lo cargado hasta ahora).
   const total = query.data?.pages[0]?.total;
 
@@ -77,61 +159,34 @@ export function PortfolioScreen() {
         data={items}
         keyExtractor={(a) => a.creditId}
         className="flex-1"
-        contentContainerClassName="mx-auto w-full max-w-[880px] gap-2 p-4"
+        contentContainerClassName="mx-auto w-full max-w-app gap-2 p-4"
         onEndReached={() => query.hasNextPage && query.fetchNextPage()}
         onEndReachedThreshold={0.5}
         ListHeaderComponent={
           <Stack gap="sm" className="pb-2">
-            <Row className="justify-between">
-              <Stack gap="none">
+            <Row className="justify-between gap-3">
+              <Stack gap="none" className="min-w-0 flex-1">
                 <Text variant="subtitle">{t("cartera.title")}</Text>
                 <Text variant="caption" tone="muted">
                   {t("cartera.subtitle")}
                 </Text>
               </Stack>
-              <Row gap="sm">
-                {canRemind ? (
-                  <Button
-                    label="Mapa de cobro"
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => router.push("/collection-map" as Href)}
-                  />
-                ) : null}
-                {canRemind ? (
-                  <Button
-                    label={t("route.title")}
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => router.push("/collection-routes" as Href)}
-                  />
-                ) : null}
-                {canExport ? (
-                  <Button
-                    label={t("accounts.export")}
-                    variant="ghost"
-                    size="sm"
-                    loading={exportCsv.isPending}
-                    onPress={runExport}
-                  />
-                ) : null}
-                {canMigrate ? (
-                  <Button
-                    label={t("migrate.open")}
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => router.push("/credit/migrate" as Href)}
-                  />
-                ) : null}
-                {canCreate ? (
-                  <Button
-                    label={t("cartera.new")}
-                    size="sm"
-                    onPress={() => router.push("/credit/new" as Href)}
-                  />
-                ) : null}
-              </Row>
+              {inlineActions ? (
+                <Row gap="xs">
+                  {secondaryActions}
+                  {primaryAction}
+                </Row>
+              ) : (
+                primaryAction
+              )}
             </Row>
+            {/* `-ml-3` compensa el relleno de los botones "ghost": el ícono de Mapa arranca en la
+                misma vertical que el título. */}
+            {!inlineActions && hasSecondaryActions ? (
+              <Row gap="xs" className="-ml-3 flex-wrap">
+                {secondaryActions}
+              </Row>
+            ) : null}
             <Input value={search} onChangeText={setSearch} placeholder={t("accounts.list.search")} autoCapitalize="none" />
             <Row gap="sm" className="flex-wrap">
               {FILTERS.map((f) => {

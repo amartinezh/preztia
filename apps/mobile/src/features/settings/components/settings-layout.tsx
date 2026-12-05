@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { View } from "react-native";
 import { ConfirmModal, Stack, Text } from "@preztiaos/ui";
 
 import { Screen } from "@/components/screen";
@@ -50,7 +51,7 @@ function SettingsLayoutBody() {
 
   if (!active) {
     return (
-      <Screen>
+      <Screen wide>
         <Text tone="muted">{t("settings.noAccess")}</Text>
       </Screen>
     );
@@ -75,11 +76,15 @@ function SettingsLayoutBody() {
   const ActiveTab = active.Component;
 
   return (
-    <Screen>
+    <Screen wide>
       <Stack gap="lg">
         <Text variant="subtitle">{t("nav.settings")}</Text>
         <SettingsTabBar tabs={visibleTabs} activeId={active.id} onSelect={select} />
-        <ActiveTab canEdit={perms.canEdit(active.id)} />
+        {/* El título y las pestañas siguen el eje de la app; el formulario conserva el ancho de
+            lectura (880 px) para que los campos no se estiren a todo el escritorio. */}
+        <View className="w-full max-w-[880px]">
+          <ActiveTab canEdit={perms.canEdit(active.id)} />
+        </View>
       </Stack>
       <ConfirmModal
         visible={pendingTab !== null}

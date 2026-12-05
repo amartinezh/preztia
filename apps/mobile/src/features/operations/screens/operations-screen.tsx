@@ -37,7 +37,7 @@ export function OperationsScreen() {
   const positions = useClientPositions();
 
   return (
-    <Screen>
+    <Screen wide>
       <Stack gap="lg">
         <Text variant="subtitle">{t("operations.title")}</Text>
 

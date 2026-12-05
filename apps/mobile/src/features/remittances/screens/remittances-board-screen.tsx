@@ -99,7 +99,7 @@ export function RemittancesBoardScreen() {
   const debtTotalMinor = loaded.reduce((sum, r) => sum + r.carriedDebtMinor, 0);
 
   return (
-    <Screen>
+    <Screen wide>
       <Stack gap="lg">
         {loaded.length > 0 ? (
           <Card>

@@ -47,7 +47,7 @@ export function MyCashScreen() {
   // justo cuando hay pendientes): la persona nunca pierde de vista un abono que el servidor no tiene.
   if (mine.isPending || mine.isError || !mine.data) {
     return (
-      <Screen>
+      <Screen wide>
         <Stack gap="lg">
           <OfflineOperationsSection currency={null} />
           {mine.isPending ? (
@@ -67,7 +67,7 @@ export function MyCashScreen() {
   const data = mine.data;
 
   return (
-    <Screen>
+    <Screen wide>
       <Stack gap="lg">
         <OfflineOperationsSection currency={data.currency} />
         <Text variant="subtitle">{t("remittance.mine.title")}</Text>

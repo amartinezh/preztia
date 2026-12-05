@@ -101,6 +101,14 @@ export const fonts = Platform.select({
 export const maxContentWidth = 880;
 
 /**
+ * Ancho del EJE de la app en escritorio: el interior de la barra superior y las pantallas de
+ * trabajo bajo ella (listados, tableros, hubs) comparten este ancho para que el logo y el título
+ * de cada pantalla arranquen en la misma vertical. Los formularios siguen en `maxContentWidth`.
+ * Debe coincidir con `maxWidth.app` de `apps/mobile/tailwind.config.js`.
+ */
+export const maxAppWidth = 1200;
+
+/**
  * Breakpoints (alineados con Tailwind por defecto). Se usan en `useBreakpoint`
  * para decisiones de layout que no se pueden expresar solo con clases `sm:`/`lg:`.
  */

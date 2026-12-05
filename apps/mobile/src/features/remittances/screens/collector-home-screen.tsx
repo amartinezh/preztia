@@ -24,7 +24,7 @@ export function CollectorHomeScreen() {
   const first = today.data?.pages[0];
 
   return (
-    <Screen>
+    <Screen wide>
       <Stack gap="lg">
         <Text variant="subtitle">{t("home.collector.title")}</Text>
 

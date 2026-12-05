@@ -47,7 +47,7 @@ export function CashBoxesScreen({ embedded = false }: { embedded?: boolean } = {
   const [arqueoBox, setArqueoBox] = useState<Box | null>(null);
 
   return (
-    <Screen>
+    <Screen wide>
       <Stack gap="lg">
         <Row className="justify-between items-center">
           <Text variant="subtitle">{t("cash.boxes.title")}</Text>

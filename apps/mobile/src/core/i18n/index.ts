@@ -1175,6 +1175,8 @@ const es = {
   "nav.cartera": "Cartera",
   "nav.cuentas": "Clientes",
   "nav.settings": "Ajustes",
+  // Nombre accesible de la barra de navegación principal (landmark <nav>).
+  "nav.main": "Principal",
   // Dashboard inicial de KPIs (panel de bienvenida)
   "home.title": "Panel de control",
   "home.greeting.morning": "Buenos días 👋",
@@ -1230,6 +1232,9 @@ const es = {
   "cartera.filter.settled": "Pagados",
   "cartera.new": "Nuevo crédito",
   "map.title": "Mapa de cobro",
+  // Acciones de la cabecera de Cartera: etiquetas cortas (el contexto ya dice "de cobro").
+  "cartera.action.map": "Mapa",
+  "cartera.action.routes": "Rutas",
   // Clientes (hub: clientes + pagos + movimientos por cliente)
   "cuentas.title": "Clientes",
   // Movimientos por cliente: ingresos (abonos) y egresos (desembolsos) que causa un cliente
@@ -1292,6 +1297,7 @@ const es = {
   "common.create": "Crear",
   "common.cancel": "Cancelar",
   "common.close": "Cerrar",
+  "common.more": "Más",
   "common.save": "Guardar",
   "common.delete": "Eliminar",
   "common.edit": "Editar",
@@ -2823,6 +2829,7 @@ const ptBR: Partial<Record<MessageKey, string>> = {
   "nav.cartera": "Carteira",
   "nav.cuentas": "Clientes",
   "nav.settings": "Ajustes",
+  "nav.main": "Principal",
   "home.greeting.morning": "Bom dia 👋",
   "home.greeting.afternoon": "Boa tarde 👋",
   "home.greeting.evening": "Boa noite 👋",
@@ -2875,6 +2882,8 @@ const ptBR: Partial<Record<MessageKey, string>> = {
   "cartera.filter.settled": "Pagos",
   "cartera.new": "Novo crédito",
   "map.title": "Mapa de cobrança",
+  "cartera.action.map": "Mapa",
+  "cartera.action.routes": "Rotas",
   "cuentas.title": "Clientes",
   "clientMovements.tab": "Movimentos",
   "clientMovements.title": "Movimentos por cliente",
@@ -2927,6 +2936,7 @@ const ptBR: Partial<Record<MessageKey, string>> = {
   "common.create": "Criar",
   "common.cancel": "Cancelar",
   "common.close": "Fechar",
+  "common.more": "Mais",
   "common.save": "Salvar",
   "common.delete": "Excluir",
   "common.edit": "Editar",

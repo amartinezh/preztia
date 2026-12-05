@@ -32,7 +32,7 @@ export function CollectorsScreen() {
         data={items}
         keyExtractor={(it) => it.id}
         className="flex-1"
-        contentContainerClassName="mx-auto w-full max-w-[880px] gap-3 p-4"
+        contentContainerClassName="mx-auto w-full max-w-app gap-3 p-4"
         ListHeaderComponent={
           <Row className="justify-between pb-2">
             <Text variant="subtitle">{t("collectors.title")}</Text>

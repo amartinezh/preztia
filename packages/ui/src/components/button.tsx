@@ -1,5 +1,8 @@
+import { type ReactNode } from "react";
 import { ActivityIndicator, Pressable, type PressableProps, View } from "react-native";
+import { useTheme } from "../hooks/use-theme";
 import { Text } from "../primitives/text";
+import { brand, type ColorScheme, semanticColors } from "../tokens";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
@@ -11,6 +14,11 @@ export type ButtonProps = Omit<PressableProps, "children"> & {
   loading?: boolean;
   /** Ocupa todo el ancho disponible (útil en formularios móviles). */
   block?: boolean;
+  /**
+   * Glifo a la izquierda de la etiqueta. Recibe el color de la etiqueta para que ícono y texto
+   * cambien juntos con la variante y el tema (el botón decide el color, no quien lo usa).
+   */
+  icon?: (color: string) => ReactNode;
   className?: string;
 };
 
@@ -31,6 +39,13 @@ const LABEL_TONE: Record<Variant, "inverse" | "default" | "primary"> = {
   danger: "inverse",
 };
 
+/** Color de la etiqueta por variante (mismo que pinta `Text` con su tono) para el ícono. */
+function iconColorFor(variant: Variant, scheme: ColorScheme): string {
+  if (variant === "ghost") return scheme === "dark" ? brand[400] : brand[600];
+  if (variant === "secondary") return semanticColors[scheme].text;
+  return semanticColors[scheme].primaryText;
+}
+
 // Alturas que garantizan hit targets ≥ 44px (accesibilidad táctil).
 const SIZE: Record<Size, string> = {
   sm: "min-h-[44px] px-3 gap-2",
@@ -45,10 +60,12 @@ export function Button({
   size = "md",
   loading = false,
   block = false,
+  icon,
   disabled,
   className,
   ...rest
 }: ButtonProps) {
+  const { scheme } = useTheme();
   const isDisabled = disabled || loading;
   return (
     <Pressable
@@ -62,6 +79,7 @@ export function Button({
         <ActivityIndicator color={variant === "secondary" || variant === "ghost" ? "#71717a" : "#ffffff"} />
       ) : (
         <View className="flex-row items-center gap-2">
+          {icon ? icon(iconColorFor(variant, scheme)) : null}
           <Text variant="label" tone={LABEL_TONE[variant]} className="text-base">
             {label}
           </Text>

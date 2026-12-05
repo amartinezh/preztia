@@ -93,7 +93,7 @@ export function CashMovementsScreen() {
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
-    <Screen>
+    <Screen wide>
       <Stack gap="lg">
         <Text variant="subtitle">{t("cash.movements.title")}</Text>
 

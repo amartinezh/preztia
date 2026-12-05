@@ -99,7 +99,7 @@ export function PaymentsHubScreen() {
 
   if (!can(role, "payment:reconcile")) {
     return (
-      <Screen>
+      <Screen wide>
         <EmptyState title={t("payments.title")} description={t("errors.forbidden")} />
       </Screen>
     );
@@ -123,7 +123,7 @@ export function PaymentsHubScreen() {
   };
 
   return (
-    <Screen>
+    <Screen wide>
       <Stack gap="lg">
         <Text variant="subtitle">{t("payments.title")}</Text>
         {error ? <Banner tone="danger" title={error} /> : null}

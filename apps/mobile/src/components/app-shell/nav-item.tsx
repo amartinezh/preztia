@@ -1,4 +1,4 @@
-import { Pressable, View, type PressableProps } from "react-native";
+import { Platform, Pressable, View, type PressableProps, type PressableStateCallbackType } from "react-native";
 import { brand, Text, useTheme } from "@preztiaos/ui";
 
 import { NavIcon, type NavIconName } from "./nav-icon";
@@ -8,7 +8,7 @@ type Orientation = "horizontal" | "vertical";
 export type NavItemProps = Omit<PressableProps, "children"> & {
   label: string;
   icon: NavIconName;
-  /** `horizontal` → píldora en la barra superior (web); `vertical` → ítem de tabs inferior (móvil). */
+  /** `horizontal` → ítem de la barra superior (escritorio); `vertical` → ítem de tabs inferior (móvil). */
   orientation: Orientation;
   /** Barra inferior con muchas pestañas para su ancho: etiqueta un punto más chica para que quepa. */
   dense?: boolean;
@@ -17,6 +17,10 @@ export type NavItemProps = Omit<PressableProps, "children"> & {
 };
 
 const TAB_ICON_SIZE = 22;
+// En la barra superior el ícono acompaña a la etiqueta de 14 px: 18 px mantiene el peso óptico.
+const DESKTOP_ICON_SIZE = 18;
+// El indicador del activo se monta sobre el borde inferior de 1 px de la barra (no encima de él).
+const ACTIVE_INDICATOR_OFFSET = -1;
 // Tamaño de la etiqueta de la barra inferior. Va en `style` (no en clase) porque la clase del
 // variante `caption` (`text-xs`) gana en la cascada CSS de web a una clase de tamaño adicional.
 // La densa usa los 10 pt estándar de la barra de pestañas de iOS.
@@ -27,6 +31,26 @@ const TAB_LABEL_TYPE = {
 // Si la etiqueta no cabe en su celda (pantallas muy angostas, pt-BR), se encoge hasta este factor
 // en nativo antes de recortarse con "…"; nunca invade la pestaña vecina.
 const LABEL_MIN_FONT_SCALE = 0.85;
+
+/**
+ * Semántica según plataforma. En web la navegación es un `<nav>` de ENLACES y el actual lleva
+ * `aria-current="page"` (lo que anuncian los lectores de pantalla en la navegación de un sitio;
+ * `role="tab"` sin `tablist` ni `aria-selected` no anunciaba cuál estaba activa). En nativo las
+ * barras son pestañas: `tab` + estado `selected`.
+ */
+function itemSemantics(isFocused: boolean): Partial<PressableProps> {
+  if (Platform.OS === "web") {
+    // `aria-current` no está en los tipos de React Native, pero react-native-web lo emite tal cual.
+    const current = isFocused ? { "aria-current": "page" } : {};
+    return { role: "link", ...current } as Partial<PressableProps>;
+  }
+  return { accessibilityRole: "tab", accessibilityState: { selected: isFocused } };
+}
+
+/** react-native-web añade `hovered` al estado del `Pressable` (los tipos de RN solo declaran `pressed`). */
+function isHovered(state: PressableStateCallbackType): boolean {
+  return (state as PressableStateCallbackType & { hovered?: boolean }).hovered === true;
+}
 
 /**
  * Botón de navegación del shell. Se usa como hijo de `<TabTrigger asChild>`, por lo que recibe
@@ -47,36 +71,60 @@ export function NavItem({
 }: NavItemProps) {
   const { scheme, colors } = useTheme();
 
+  // Activo: el mismo tono de marca que `Text tone="primary"`, para que icono y etiqueta se lean como uno.
+  const activeColor = scheme === "dark" ? brand[400] : brand[600];
+
   if (orientation === "horizontal") {
+    // Tres estados que no se confunden: activo = texto/ícono de marca + barra inferior de 2 px
+    // (≥3:1 frente a la barra); hover = fondo gris tenue y texto más oscuro; foco = anillo.
     return (
       <Pressable
-        accessibilityRole="tab"
-        accessibilityState={{ selected: isFocused }}
-        className={`min-h-[40px] items-center justify-center rounded-full px-4 web:outline-none web:transition-colors web:focus-visible:ring-2 web:focus-visible:ring-brand-500 ${
-          isFocused
-            ? "bg-brand-50 dark:bg-zinc-800"
-            : "active:bg-zinc-100 web:hover:bg-zinc-100 dark:active:bg-zinc-800 dark:web:hover:bg-zinc-800"
-        }`}
+        {...itemSemantics(isFocused)}
+        className="group justify-center self-stretch px-0.5 web:cursor-pointer web:outline-none"
         {...pressable}
       >
-        <Text variant="label" tone={isFocused ? "primary" : "muted"} className="text-[15px]">
-          {label}
-        </Text>
+        {(state) => {
+          const hovered = !isFocused && isHovered(state);
+          return (
+            <>
+              <View
+                className={`h-10 flex-row items-center gap-1.5 rounded-lg px-2.5 web:transition-colors web:group-focus-visible:ring-2 web:group-focus-visible:ring-brand-500 ${
+                  isFocused
+                    ? ""
+                    : state.pressed
+                      ? "bg-zinc-200 dark:bg-zinc-700"
+                      : hovered
+                        ? "bg-zinc-100 dark:bg-zinc-800"
+                        : ""
+                }`}
+              >
+                <NavIcon
+                  name={icon}
+                  size={DESKTOP_ICON_SIZE}
+                  color={isFocused ? activeColor : hovered ? colors.text : colors.textMuted}
+                />
+                <Text variant="label" tone={isFocused ? "primary" : hovered ? "default" : "muted"} numberOfLines={1}>
+                  {label}
+                </Text>
+              </View>
+              {isFocused ? (
+                <View
+                  className="absolute left-2 right-2 h-0.5 rounded-t-full bg-brand-600 dark:bg-brand-400"
+                  style={{ bottom: ACTIVE_INDICATOR_OFFSET }}
+                />
+              ) : null}
+            </>
+          );
+        }}
       </Pressable>
     );
   }
 
-  // Activo: el mismo tono de marca que `Text tone="primary"`, para que icono y etiqueta se lean como uno.
-  const iconColor = isFocused
-    ? scheme === "dark"
-      ? brand[400]
-      : brand[600]
-    : colors.textMuted;
+  const iconColor = isFocused ? activeColor : colors.textMuted;
 
   return (
     <Pressable
-      accessibilityRole="tab"
-      accessibilityState={{ selected: isFocused }}
+      {...itemSemantics(isFocused)}
       accessibilityLabel={label}
       className="group min-h-[60px] min-w-0 flex-1 items-center justify-center gap-1 px-0.5 pb-1.5 pt-2 web:cursor-pointer web:outline-none"
       {...pressable}

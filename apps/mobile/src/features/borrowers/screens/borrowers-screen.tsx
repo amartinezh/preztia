@@ -79,7 +79,7 @@ export function BorrowersScreen() {
         data={items}
         keyExtractor={(b) => b.id}
         className="flex-1"
-        contentContainerClassName="mx-auto w-full max-w-[880px] gap-2 p-4"
+        contentContainerClassName="mx-auto w-full max-w-app gap-2 p-4"
         onEndReached={() => query.hasNextPage && query.fetchNextPage()}
         onEndReachedThreshold={0.5}
         ListFooterComponent={query.isFetchingNextPage ? <Spinner /> : null}

@@ -45,7 +45,7 @@ export function CashScreen({
   const openBoxes = onOpenBoxes ?? (() => router.push("/cash/boxes" as Href));
 
   return (
-    <Screen>
+    <Screen wide>
       <Stack gap="lg">
         {embedded ? null : (
           <Row className="justify-between items-center">

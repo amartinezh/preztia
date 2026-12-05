@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
-/** Glifos de la navegación principal: uno por grupo del menú (ver `useNavGroups`). */
+/**
+ * Glifos de línea del shell: uno por grupo del menú (ver `useNavGroups`) más los de la cabecera y
+ * las acciones de pantalla (chevron del menú de cuenta, mapa, ruta, "más", exportar, cargar, nuevo).
+ */
 export type NavIconName =
   | "home"
   | "portfolio"
@@ -11,7 +14,14 @@ export type NavIconName =
   | "settings"
   | "visits"
   | "wallet"
-  | "companies";
+  | "companies"
+  | "chevronDown"
+  | "map"
+  | "route"
+  | "more"
+  | "download"
+  | "upload"
+  | "plus";
 
 // Trazo fino y redondeado, legible a 20–24 px en pantallas pequeñas.
 const STROKE_WIDTH = 1.9;
@@ -91,4 +101,28 @@ const GLYPHS: Record<NavIconName, ReactNode> = {
       <Path d="M10 6h4M10 10h4M10 14h4M10 18h4" />
     </>
   ),
+  chevronDown: <Path d="M6 9l6 6 6-6" />,
+  map: (
+    <>
+      <Path d="M14.11 5.55a2 2 0 0 0 1.78 0l3.66-1.83A1 1 0 0 1 21 4.62v12.76a1 1 0 0 1-.55.9l-4.56 2.27a2 2 0 0 1-1.78 0l-4.22-2.1a2 2 0 0 0-1.78 0l-3.66 1.83A1 1 0 0 1 3 19.38V6.62a1 1 0 0 1 .55-.9l4.56-2.27a2 2 0 0 1 1.78 0z" />
+      <Path d="M15 5.76v15M9 3.24v15" />
+    </>
+  ),
+  route: (
+    <>
+      <Circle cx={6} cy={19} r={3} />
+      <Path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+      <Circle cx={18} cy={5} r={3} />
+    </>
+  ),
+  more: (
+    <>
+      <Circle cx={5} cy={12} r={1} />
+      <Circle cx={12} cy={12} r={1} />
+      <Circle cx={19} cy={12} r={1} />
+    </>
+  ),
+  download: <Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />,
+  upload: <Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />,
+  plus: <Path d="M5 12h14M12 5v14" />,
 };

@@ -75,11 +75,28 @@ export const changeMyPasswordInput = z
   .refine((v) => v.currentPassword !== v.newPassword, { message: "La nueva contraseña debe ser distinta" });
 export type ChangeMyPasswordInput = z.infer<typeof changeMyPasswordInput>;
 
+/**
+ * Perfil de quien tiene la sesión, para la cabecera de la app: su nombre visible y el nombre de su
+ * empresa (el JWT solo trae ids). Sin email ni otros datos personales: basta para identificarse.
+ */
+export const myProfile = z.object({
+  displayName: z.string().nullable(),
+  tenantName: z.string(),
+});
+export type MyProfile = z.infer<typeof myProfile>;
+
 // El `Authorization: Bearer` lo inyecta el fetcher del cliente; el contrato solo declara
 // el `x-tenant-id` (que el JwtGuard exige que coincida con el claim).
 const tenantHeaders = z.object({ "x-tenant-id": z.string().uuid() });
 
 export const iamUsersContract = c.router({
+  getMyProfile: {
+    method: "GET",
+    path: "/me/profile",
+    headers: tenantHeaders,
+    responses: { 200: myProfile },
+    summary: "Nombre visible y empresa del usuario autenticado (cabecera de la app)",
+  },
   changeMyPassword: {
     method: "POST",
     path: "/me/password",

@@ -24,7 +24,7 @@ export function SettlementsScreen() {
   const { t } = useT();
   const [tab, setTab] = useState<Tab>("current");
   return (
-    <Screen>
+    <Screen wide>
       <Stack gap="lg">
         <Row gap="sm">
           {(["current", "history"] as const).map((key) => (

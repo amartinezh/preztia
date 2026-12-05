@@ -63,7 +63,7 @@ export function DashboardScreen() {
   ];
 
   return (
-    <Screen>
+    <Screen wide>
       <Stack gap="lg">
         {/* Hero de bienvenida */}
         <Stack gap="xs">
