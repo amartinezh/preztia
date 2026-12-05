@@ -10,19 +10,25 @@ export type ListItemProps = {
   onPress?: () => void;
 };
 
-// Estilo base de la fila, compartido por la versión interactiva y la no interactiva.
+// Estilo base de la fila, compartido por la versión interactiva y la no interactiva. `flex-wrap`:
+// si `trailing` no cabe junto al título, baja a su propia línea en vez de aplastar el título.
 const ROW =
-  "flex-row items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900";
+  "flex-row flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900";
 
 /**
  * Fila de listado accesible y consistente (créditos, pagos, zonas). Si no hay `onPress` se
  * renderiza como `View` (no como botón): en web `Pressable` es un `<button>`, y una fila no
  * interactiva con un botón/switch en `trailing` produciría `<button>` dentro de `<button>`.
+ *
+ * El título conserva un ancho mínimo legible (`min-w-[140px]`, ≈15 caracteres): antes era solo
+ * `flex-1` y, con varios botones en `trailing` en un teléfono, se encogía a 0 px y el nombre salía
+ * una letra por línea. `trailing` nunca excede el ancho de la fila (`max-w-full`); si agrupa
+ * varios controles, su `Row` debe llevar `flex-wrap` para repartirlos en varias líneas.
  */
 export function ListItem({ title, subtitle, trailing, onPress }: ListItemProps) {
   const content = (
     <>
-      <View className="flex-1 gap-0.5">
+      <View className="min-w-[140px] flex-1 gap-0.5">
         <Text variant="label" className="text-base">
           {title}
         </Text>
@@ -32,7 +38,7 @@ export function ListItem({ title, subtitle, trailing, onPress }: ListItemProps) 
           </Text>
         ) : null}
       </View>
-      {trailing}
+      {trailing ? <View className="ml-auto max-w-full">{trailing}</View> : null}
     </>
   );
 

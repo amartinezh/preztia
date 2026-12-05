@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FlatList } from "react-native";
+import { FlatList, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, type Href } from "expo-router";
 import type { BorrowerColor, BorrowerSummary } from "@preztiaos/contracts";
@@ -122,9 +122,12 @@ export function BorrowersScreen() {
             title={`${item.firstName} ${item.lastName}`.trim()}
             subtitle={subtitleOf(item)}
             trailing={
-              <Row className="items-center gap-2">
+              <Row className="flex-wrap items-center gap-2">
                 {item.color !== "NONE" ? (
-                  <Badge label={t(`borrowers.color.${item.color}` as MessageKey)} tone={COLOR_TONE[item.color]} />
+                  // `Badge` trae `self-start`; el envoltorio lo centra en vertical con los botones.
+                  <View>
+                    <Badge label={t(`borrowers.color.${item.color}` as MessageKey)} tone={COLOR_TONE[item.color]} />
+                  </View>
                 ) : null}
                 {can(role, "credit:create") ? (
                   <Button

@@ -74,7 +74,7 @@ export function ZonesScreen() {
                 title={item.name}
                 subtitle={item.path}
                 trailing={
-                  <Row className="items-center gap-1">
+                  <Row className="flex-wrap items-center gap-1">
                     <Button
                       label={t("zones.action.rename")}
                       variant="ghost"
