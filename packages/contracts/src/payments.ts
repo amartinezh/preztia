@@ -158,6 +158,8 @@ export const portfolioOutput = z.object({
 });
 
 export const reconcileOutput = z.object({
+  // Cuentas con verificación de pagos activa consultadas; 0 = no se revisó ningún pago.
+  verificationAccounts: z.number().int(),
   processed: z.number().int(),
   verified: z.number().int(),
   stillPending: z.number().int(),

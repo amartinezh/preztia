@@ -60,6 +60,11 @@ export interface ReconciliationRepository {
 }
 
 export interface ReconciliationSummary {
+  /**
+   * Cuentas con la verificación de pagos activa que se consultaron. En 0 no se revisó ningún pago:
+   * distingue "no hay a quién preguntarle" de "no había nada pendiente".
+   */
+  readonly verificationAccounts: number;
   readonly processed: number;
   readonly verified: number;
   readonly stillPending: number;
@@ -87,12 +92,13 @@ export class ReconcilePendingPaymentsHandler {
 
   async execute(cmd: { tenantId: string }): Promise<ReconciliationSummary> {
     const accounts = await this.bankAccounts.listForVerification(cmd.tenantId);
+    const verificationAccounts = accounts.length;
     let processed = 0;
     let verified = 0;
     let stillPending = 0;
     let flagged = 0;
 
-    if (accounts.length === 0) return { processed, verified, stillPending, flagged };
+    if (verificationAccounts === 0) return { verificationAccounts, processed, verified, stillPending, flagged };
 
     let cursor: string | undefined;
     do {
@@ -111,7 +117,7 @@ export class ReconcilePendingPaymentsHandler {
       cursor = page.nextCursor ?? undefined;
     } while (cursor);
 
-    return { processed, verified, stillPending, flagged };
+    return { verificationAccounts, processed, verified, stillPending, flagged };
   }
 
   private async reconcileOne(

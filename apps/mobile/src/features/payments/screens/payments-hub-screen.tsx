@@ -70,7 +70,7 @@ const EMPTY_DRAFT: AdvancedDraft = {
 };
 
 export function PaymentsHubScreen() {
-  const { t } = useT();
+  const { t, tf } = useT();
   const router = useRouter();
   const { role } = useSession();
   const reconcile = useReconcilePayments();
@@ -127,19 +127,40 @@ export function PaymentsHubScreen() {
       <Stack gap="lg">
         <Text variant="subtitle">{t("payments.title")}</Text>
         {error ? <Banner tone="danger" title={error} /> : null}
-        {reconcile.isSuccess ? (
+        {/* Sin cuentas con verificación activa no se consulta ningún banco: unos ceros mentirían. */}
+        {reconcile.isSuccess && reconcile.data.verificationAccounts === 0 ? (
+          <Stack gap="sm">
+            <Banner
+              tone="warning"
+              title={t("payments.reconcile.noAccounts.title")}
+              description={t("payments.reconcile.noAccounts.body")}
+            />
+            {can(role, "cash:admin") ? (
+              <Button
+                variant="secondary"
+                label={t("payments.reconcile.openAccounts")}
+                onPress={() => router.push("/cash/config" as Href)}
+              />
+            ) : null}
+          </Stack>
+        ) : null}
+        {reconcile.isSuccess && reconcile.data.verificationAccounts !== 0 ? (
           <Card>
             <Stack gap="xs">
-              <Text variant="label" tone="success">Conciliación completada</Text>
+              <Text variant="label" tone="success">{t("payments.reconcile.done")}</Text>
               <Text tone="muted">
-                Procesados {reconcile.data.processed} · verificados {reconcile.data.verified} · pendientes{" "}
-                {reconcile.data.stillPending} · marcados {reconcile.data.flagged}
+                {tf("payments.reconcile.summary", {
+                  processed: reconcile.data.processed,
+                  verified: reconcile.data.verified,
+                  pending: reconcile.data.stillPending,
+                  flagged: reconcile.data.flagged,
+                })}
               </Text>
             </Stack>
           </Card>
         ) : null}
         <Button
-          label="Conciliar pagos pendientes"
+          label={t("payments.reconcile.action")}
           loading={reconcile.isPending}
           onPress={() =>
             reconcile.mutate(undefined, {

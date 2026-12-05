@@ -80,6 +80,14 @@ const es = {
   "credit.new.quickCreate.title": "Nuevo cliente",
   "credit.new.quickCreate.submit": "Crear y seleccionar",
   "payments.title": "Pagos",
+  "payments.reconcile.action": "Conciliar pagos pendientes",
+  "payments.reconcile.done": "Conciliación completada",
+  "payments.reconcile.summary":
+    "Procesados {processed} · verificados {verified} · pendientes {pending} · marcados {flagged}",
+  "payments.reconcile.noAccounts.title": "No se revisó ningún pago",
+  "payments.reconcile.noAccounts.body":
+    "Ninguna cuenta bancaria tiene activada la «Validación de pagos», así que no hubo banco al que consultar. Actívala en la cuenta y vuelve a conciliar.",
+  "payments.reconcile.openAccounts": "Ir a cuentas bancarias",
   "payments.register": "Registrar pago",
   "payments.noRouteBox":
     "No tienes una caja de ruta asignada: no puedes recibir efectivo. Pide a tu coordinador que te asigne una.",
@@ -1855,6 +1863,14 @@ const ptBR: Partial<Record<MessageKey, string>> = {
   "credit.new.quickCreate.title": "Novo cliente",
   "credit.new.quickCreate.submit": "Criar e selecionar",
   "payments.title": "Pagamentos",
+  "payments.reconcile.action": "Conciliar pagamentos pendentes",
+  "payments.reconcile.done": "Conciliação concluída",
+  "payments.reconcile.summary":
+    "Processados {processed} · verificados {verified} · pendentes {pending} · sinalizados {flagged}",
+  "payments.reconcile.noAccounts.title": "Nenhum pagamento foi revisado",
+  "payments.reconcile.noAccounts.body":
+    "Nenhuma conta bancária está com a «Validação de pagamentos» ativada, então não havia banco para consultar. Ative-a na conta e concilie de novo.",
+  "payments.reconcile.openAccounts": "Ir para contas bancárias",
   "payments.register": "Registrar pagamento",
   "payments.noRouteBox": "Você não tem uma caixa de rota atribuída: não pode receber dinheiro em espécie. Peça ao seu coordenador para atribuir uma.",
   "payments.receivingBox": "Caixa que recebe o dinheiro",
