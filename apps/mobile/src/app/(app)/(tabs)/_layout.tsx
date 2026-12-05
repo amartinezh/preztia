@@ -10,6 +10,10 @@ import { useNavGroups } from "@/components/app-shell/use-nav-groups";
 
 /** Ancho de celda (px) desde el que la etiqueta de la barra inferior usa su tamaño normal. */
 const COMFORTABLE_TAB_WIDTH = 72;
+// Alturas fijas de la cabecera (sin contar el área segura): el contenido se centra en vertical y
+// nunca queda pegado ni recortado contra el borde superior de la pantalla.
+const MOBILE_HEADER_HEIGHT = 56;
+const DESKTOP_NAV_HEIGHT = 64;
 
 /**
  * Shell de navegación responsivo (reemplaza a `NativeTabs`, que se desbordaba en web con 11
@@ -44,8 +48,9 @@ export default function TabsLayout() {
             alignItems: "center",
             justifyContent: "flex-start",
             gap: 4,
+            minHeight: insets.top + DESKTOP_NAV_HEIGHT,
             paddingTop: insets.top,
-            paddingHorizontal: 16,
+            paddingHorizontal: 20,
             borderBottomWidth: 1,
             borderColor: colors.border,
             backgroundColor: colors.surface,
@@ -68,18 +73,23 @@ export default function TabsLayout() {
       <View
         style={{
           paddingTop: insets.top,
-          paddingHorizontal: 16,
-          paddingBottom: 8,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
           borderBottomWidth: 1,
           borderColor: colors.border,
           backgroundColor: colors.surface,
         }}
       >
-        <BrandMark />
-        <UserMenu compact />
+        <View
+          style={{
+            height: MOBILE_HEADER_HEIGHT,
+            paddingHorizontal: 16,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <BrandMark />
+          <UserMenu compact />
+        </View>
       </View>
       <TabSlot style={{ flex: 1 }} />
       {/* Celdas de igual ancho (`flex-1` + `min-w-0` en cada NavItem): ninguna se desborda ni empuja a otra fuera de pantalla. */}

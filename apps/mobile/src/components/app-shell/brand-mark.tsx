@@ -1,16 +1,16 @@
 import { View } from "react-native";
 import { Text } from "@preztiaos/ui";
 
-/** Marca de PreztiaOS en la barra de navegación (web/tablet). */
+import { BrandLogo } from "./brand-logo";
+
+const LOGO_SIZE = 32;
+
+/** Marca de Preztia en la cabecera del shell: isotipo + nombre. */
 export function BrandMark() {
   return (
-    <View className="mr-3 flex-row items-center">
-      <View className="mr-2 h-7 w-7 items-center justify-center rounded-lg bg-brand-600">
-        <Text variant="label" tone="inverse" className="text-base font-bold">
-          P
-        </Text>
-      </View>
-      <Text variant="heading" className="font-bold tracking-tight">
+    <View className="mr-3 flex-row items-center gap-2.5" accessibilityRole="header" accessibilityLabel="Preztia">
+      <BrandLogo size={LOGO_SIZE} />
+      <Text variant="heading" className="text-xl font-bold tracking-tight">
         Preztia
       </Text>
     </View>

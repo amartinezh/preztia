@@ -6,6 +6,11 @@ import { useSession } from "@/core/auth/session";
 import { type MessageKey, SUPPORTED_LOCALES, setLocale, useT } from "@/core/i18n";
 import { ChangePasswordModal } from "@/features/users/components/change-password-modal";
 
+import { UserAvatar } from "./user-avatar";
+
+const TRIGGER_AVATAR_SIZE = 32;
+const PROFILE_AVATAR_SIZE = 64;
+
 const ROLE_KEY: Record<string, MessageKey> = {
   SUPER_ADMIN: "users.role.superAdmin",
   ADMIN: "users.role.admin",
@@ -26,7 +31,6 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
 
   const roleKey = role ? ROLE_KEY[role] : undefined;
   const roleLabel = roleKey ? t(roleKey) : role ?? "—";
-  const initials = roleLabel.slice(0, 1).toUpperCase();
 
   return (
     <>
@@ -34,13 +38,11 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
         accessibilityRole="button"
         accessibilityLabel={t("user.menu.title")}
         onPress={() => setOpen(true)}
-        className="min-h-[40px] flex-row items-center gap-2 rounded-full border border-zinc-200 px-2 pr-3 active:bg-zinc-100 dark:border-zinc-700 dark:active:bg-zinc-800"
+        className={`h-10 flex-row items-center gap-2 rounded-full border border-zinc-200 p-[3px] active:bg-zinc-100 web:outline-none web:transition-colors web:hover:border-brand-300 web:focus-visible:ring-2 web:focus-visible:ring-brand-500 dark:border-zinc-700 dark:active:bg-zinc-800 dark:web:hover:border-brand-500 ${
+          compact ? "" : "pr-3.5"
+        }`}
       >
-        <View className="h-7 w-7 items-center justify-center rounded-full bg-brand-600">
-          <Text variant="label" tone="inverse">
-            {initials}
-          </Text>
-        </View>
+        <UserAvatar role={role} size={TRIGGER_AVATAR_SIZE} />
         {compact ? null : (
           <Text variant="label" className="text-[15px]">
             {roleLabel}
@@ -50,6 +52,10 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
 
       <Modal visible={open} onClose={() => setOpen(false)} title={t("user.menu.title")} closeLabel={t("common.close")}>
         <Stack gap="lg" className="p-4">
+          <View className="items-center gap-2">
+            <UserAvatar role={role} size={PROFILE_AVATAR_SIZE} />
+            <Text variant="heading">{roleLabel}</Text>
+          </View>
           <Stack gap="sm">
             <Row className="justify-between">
               <Text tone="muted">{t("user.role")}</Text>
