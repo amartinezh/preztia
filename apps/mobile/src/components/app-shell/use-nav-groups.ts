@@ -5,11 +5,15 @@ import { useSession } from "@/core/auth/session";
 import { useT } from "@/core/i18n";
 import { hasVisibleSettingsSections } from "@/features/settings/hooks/use-permissions";
 
+import type { NavIconName } from "./nav-icon";
+
 export type NavGroup = {
   /** Nombre de la ruta (archivo en `(tabs)/`) que registra la pestaña. */
   name: string;
   href: Href;
   label: string;
+  /** Glifo que acompaña la etiqueta en la barra inferior (móvil). */
+  icon: NavIconName;
 };
 
 /**
@@ -24,10 +28,10 @@ export function useNavGroups(): NavGroup[] {
 
   if (role === "SUPER_ADMIN") {
     const groups: NavGroup[] = [
-      { name: "tenants", href: "/tenants" as Href, label: t("tenants.tab") },
+      { name: "tenants", href: "/tenants" as Href, label: t("tenants.tab"), icon: "companies" },
     ];
     if (hasVisibleSettingsSections(role)) {
-      groups.push({ name: "settings", href: "/settings" as Href, label: t("nav.settings") });
+      groups.push({ name: "settings", href: "/settings" as Href, label: t("nav.settings"), icon: "settings" });
     }
     return groups;
   }
@@ -39,10 +43,10 @@ export function useNavGroups(): NavGroup[] {
   // se alcanzan desde Visitas.
   if (role === "COLLECTOR") {
     return [
-      { name: "index", href: "/" as Href, label: t("nav.inicio") },
-      { name: "visitas", href: "/visitas" as Href, label: t("visits.tab") },
-      { name: "micaja", href: "/micaja" as Href, label: t("remittance.mine.tab") },
-      { name: "cuentas", href: "/cuentas" as Href, label: t("nav.cuentas") },
+      { name: "index", href: "/" as Href, label: t("nav.inicio"), icon: "home" },
+      { name: "visitas", href: "/visitas" as Href, label: t("visits.tab"), icon: "visits" },
+      { name: "micaja", href: "/micaja" as Href, label: t("remittance.mine.tab"), icon: "wallet" },
+      { name: "cuentas", href: "/cuentas" as Href, label: t("nav.cuentas"), icon: "clients" },
     ];
   }
 
@@ -51,16 +55,16 @@ export function useNavGroups(): NavGroup[] {
   // Panel de bienvenida: es la RUTA RAÍZ ("/" → index), por lo que es lo primero que se ve al
   // abrir la app y tras iniciar sesión. La autoridad fina la imponen backend + RLS; aquí solo
   // decidimos qué se ofrece.
-  groups.push({ name: "index", href: "/" as Href, label: t("nav.inicio") });
+  groups.push({ name: "index", href: "/" as Href, label: t("nav.inicio"), icon: "home" });
 
   if (can(role, "credit:read")) {
-    groups.push({ name: "cartera", href: "/cartera" as Href, label: t("nav.cartera") });
+    groups.push({ name: "cartera", href: "/cartera" as Href, label: t("nav.cartera"), icon: "portfolio" });
   }
   if (can(role, "application:review")) {
-    groups.push({ name: "applications", href: "/applications" as Href, label: t("review.tab") });
+    groups.push({ name: "applications", href: "/applications" as Href, label: t("review.tab"), icon: "inbox" });
   }
   if (can(role, "cash:manage")) {
-    groups.push({ name: "cash", href: "/cash" as Href, label: t("cash.tab") });
+    groups.push({ name: "cash", href: "/cash" as Href, label: t("cash.tab"), icon: "money" });
   }
   // Clientes agrupa Clientes + Pagos + Movimientos por cliente (+ Cobradores/Operación según rol).
   if (
@@ -69,12 +73,12 @@ export function useNavGroups(): NavGroup[] {
     can(role, "payment:register") ||
     can(role, "payment:reconcile")
   ) {
-    groups.push({ name: "cuentas", href: "/cuentas" as Href, label: t("nav.cuentas") });
+    groups.push({ name: "cuentas", href: "/cuentas" as Href, label: t("nav.cuentas"), icon: "clients" });
   }
   // Ajustes solo se ofrece si el rol puede ver al menos una sección; si no (COLLECTOR),
   // la pestaña sería un callejón sin salida ("No tienes acceso a la configuración").
   if (hasVisibleSettingsSections(role)) {
-    groups.push({ name: "settings", href: "/settings" as Href, label: t("nav.settings") });
+    groups.push({ name: "settings", href: "/settings" as Href, label: t("nav.settings"), icon: "settings" });
   }
 
   return groups;

@@ -8,6 +8,9 @@ import { NavItem } from "@/components/app-shell/nav-item";
 import { UserMenu } from "@/components/app-shell/user-menu";
 import { useNavGroups } from "@/components/app-shell/use-nav-groups";
 
+/** Ancho de celda (px) desde el que la etiqueta de la barra inferior usa su tamaño normal. */
+const COMFORTABLE_TAB_WIDTH = 72;
+
 /**
  * Shell de navegación responsivo (reemplaza a `NativeTabs`, que se desbordaba en web con 11
  * pestañas). En `lg+` (web/tablet) la navegación va en una barra SUPERIOR con marca + menú de
@@ -17,17 +20,19 @@ import { useNavGroups } from "@/components/app-shell/use-nav-groups";
  * el contenido ya no queda tapado.
  */
 export default function TabsLayout() {
-  const { isDesktop } = useBreakpoint();
+  const { isDesktop, width } = useBreakpoint();
   const insets = useSafeAreaInsets();
   const scheme = useColorScheme();
   const colors = semanticColors[scheme === "dark" ? "dark" : "light"];
   const groups = useNavGroups();
   // La pestaña inicial es la primera del rol (p. ej. SUPER_ADMIN abre en "tenants", no en Cartera).
   const initialRouteName = groups[0]?.name;
+  // Con 6 pestañas en un teléfono (≈60 px por celda) "Solicitudes"/"Solicitações" no caben a 11 px.
+  const denseTabs = width / Math.max(groups.length, 1) < COMFORTABLE_TAB_WIDTH;
 
   const triggers = groups.map((g) => (
     <TabTrigger key={g.name} name={g.name} href={g.href} asChild>
-      <NavItem label={g.label} orientation={isDesktop ? "horizontal" : "vertical"} />
+      <NavItem label={g.label} icon={g.icon} dense={denseTabs} orientation={isDesktop ? "horizontal" : "vertical"} />
     </TabTrigger>
   ));
 
@@ -77,9 +82,10 @@ export default function TabsLayout() {
         <UserMenu compact />
       </View>
       <TabSlot style={{ flex: 1 }} />
+      {/* Celdas de igual ancho (`flex-1` + `min-w-0` en cada NavItem): ninguna se desborda ni empuja a otra fuera de pantalla. */}
       <TabList
         style={{
-          justifyContent: "space-around",
+          alignItems: "stretch",
           paddingBottom: insets.bottom,
           borderTopWidth: 1,
           borderColor: colors.border,
