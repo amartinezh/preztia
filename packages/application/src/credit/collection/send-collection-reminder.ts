@@ -1,4 +1,4 @@
-import { buildCollectionReminderMessage, ConflictError } from "@preztiaos/domain";
+import { buildCollectionReminder, ConflictError, reminderAsSingleText } from "@preztiaos/domain";
 import type { ClientLanguageResolver, OutboundTextSender } from "../../conversations/text/ports";
 import type {
   CollectionAuditLog,
@@ -81,19 +81,21 @@ export class SendCollectionReminderHandler {
     });
     if (!claimed) return { sent: false, reason: "ALREADY_SENT_TODAY", ...summary };
 
-    const body = buildCollectionReminderMessage(
+    const reminder = buildCollectionReminder(
       {
         firstName: target.firstName,
         dueMinor: target.dueMinor,
         currency: target.currency,
         pixKey: readiness.pixKey,
+        pixReceiver: target.pixReceiver,
       },
       await this.languages.byTenant(tenantId),
     );
-    await this.sender.sendText(
-      { channelId: readiness.channelId, recipient: target.phone },
-      body,
-    );
+    const recipient = { channelId: readiness.channelId, recipient: target.phone };
+    await this.sender.sendText(recipient, reminder.text);
+    // El código va SOLO en su propio mensaje: así el cliente lo copia de un toque y lo pega en su
+    // banco, que rechaza el código si arrastra el resto del texto.
+    if (reminder.pixCopyPaste) await this.sender.sendText(recipient, reminder.pixCopyPaste);
     await this.audit.recordReminderSent({
       tenantId,
       creditId: target.creditId,
@@ -102,6 +104,6 @@ export class SendCollectionReminderHandler {
       dueMinor: target.dueMinor,
       currency: target.currency,
     });
-    return { sent: true, messagePreview: body, channelId: readiness.channelId, ...summary };
+    return { sent: true, messagePreview: reminderAsSingleText(reminder), channelId: readiness.channelId, ...summary };
   }
 }

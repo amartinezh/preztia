@@ -220,6 +220,22 @@ describeDb('Envío asistido de recordatorios (integración)', () => {
     expect(admin.items[0]?.message).toContain('pix@empresa.com.br');
   });
 
+  it('con titular y ciudad en la config: el mensaje lleva el Pix copia e cola al final', async () => {
+    const f = await setup();
+    await owner()`UPDATE tenant_config
+      SET collection_reminder_settings = collection_reminder_settings
+        || ${owner().json({ pixReceiverName: 'Preztia Cobranças', pixReceiverCity: 'Divinópolis' })}
+      WHERE tenant_id = ${f.tenant}`;
+
+    const admin = await listFor(f, operator(f, 'ADMIN', []));
+
+    const message = admin.items[0]?.message ?? '';
+    expect(message).toContain('Pix copia e cola');
+    expect(message).toMatch(
+      /\n\n000201\S*5917Preztia Cobrancas6011Divinopolis\S+$/,
+    );
+  });
+
   it('un crédito fuera del alcance no se encuentra (ni se puede registrar)', async () => {
     const f = await setup();
     const record = new RecordAssistedReminderHandler(

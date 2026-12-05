@@ -163,6 +163,8 @@ export const reconcileOutput = z.object({
   processed: z.number().int(),
   verified: z.number().int(),
   stillPending: z.number().int(),
+  // De los pendientes, los que siguen así porque no se pudo consultar al banco.
+  bankUnavailable: z.number().int(),
   flagged: z.number().int(),
 });
 

@@ -68,8 +68,16 @@ export interface ReconciliationSummary {
   readonly processed: number;
   readonly verified: number;
   readonly stillPending: number;
+  /**
+   * De los pendientes, cuántos lo siguen porque no se pudo consultar al banco (sin verificador
+   * para esa entidad o banco caído). Invariante: bankUnavailable ≤ stillPending.
+   */
+  readonly bankUnavailable: number;
   readonly flagged: number;
 }
+
+/** Desenlace de conciliar UN pago; `bank_unavailable` es un pendiente sin consulta posible. */
+type ReconcileOutcome = "verified" | "pending" | "bank_unavailable" | "flagged";
 
 const PAGE_SIZE = 50;
 
@@ -96,9 +104,12 @@ export class ReconcilePendingPaymentsHandler {
     let processed = 0;
     let verified = 0;
     let stillPending = 0;
+    let bankUnavailable = 0;
     let flagged = 0;
 
-    if (verificationAccounts === 0) return { verificationAccounts, processed, verified, stillPending, flagged };
+    if (verificationAccounts === 0) {
+      return { verificationAccounts, processed, verified, stillPending, bankUnavailable, flagged };
+    }
 
     let cursor: string | undefined;
     do {
@@ -112,19 +123,22 @@ export class ReconcilePendingPaymentsHandler {
         const outcome = await this.reconcileOne(cmd.tenantId, accounts, payment);
         if (outcome === "verified") verified++;
         else if (outcome === "flagged") flagged++;
-        else stillPending++;
+        else {
+          stillPending++;
+          if (outcome === "bank_unavailable") bankUnavailable++;
+        }
       }
       cursor = page.nextCursor ?? undefined;
     } while (cursor);
 
-    return { verificationAccounts, processed, verified, stillPending, flagged };
+    return { verificationAccounts, processed, verified, stillPending, bankUnavailable, flagged };
   }
 
   private async reconcileOne(
     tenantId: string,
     accounts: readonly ActiveTenantBankAccount[],
     payment: PendingPayment,
-  ): Promise<"verified" | "pending" | "flagged"> {
+  ): Promise<ReconcileOutcome> {
     const bankResult = await this.verifyBest(tenantId, accounts, payment.pix);
     const decision = decideReconciliation({
       bank: bankResult.verification,
@@ -143,7 +157,7 @@ export class ReconcilePendingPaymentsHandler {
         paymentId: payment.id,
         countAttempt: bankResult.verification.status === "not_found",
       });
-      return "pending";
+      return bankResult.verification.status === "unavailable" ? "bank_unavailable" : "pending";
     }
 
     // verify_and_allocate: sin crédito asociado no hay cartera que abonar todavía.

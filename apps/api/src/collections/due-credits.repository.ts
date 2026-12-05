@@ -4,6 +4,7 @@ import type {
   CollectionReminderTarget,
   DueCreditsReader,
 } from '@preztiaos/application';
+import type { PixReceiver } from '@preztiaos/domain';
 import type { CreditCollectionPanel } from '@preztiaos/contracts';
 import {
   DEFAULT_TIME_ZONE,
@@ -22,6 +23,8 @@ export interface TenantCollectionContext {
   asOf: string; // fecha de negocio (ISO YYYY-MM-DD) en la zona horaria del tenant
   timeZone: string;
   pixKey: string | null;
+  // Titular y ciudad de la cuenta que recibe; null si falta alguno (sin Pix copia e cola).
+  pixReceiver: PixReceiver | null;
   fallbackChannel: string | null;
   messaging: MessagingChannelsSettings;
 }
@@ -129,6 +132,8 @@ export async function loadCollectionContext(
       (now() AT TIME ZONE coalesce(operational_settings->>'timeZone', ${DEFAULT_TIME_ZONE}))::date::text AS as_of,
       coalesce(operational_settings->>'timeZone', ${DEFAULT_TIME_ZONE}) AS time_zone,
       collection_reminder_settings->>'pixKey'  AS pix_key,
+      collection_reminder_settings->>'pixReceiverName' AS pix_receiver_name,
+      collection_reminder_settings->>'pixReceiverCity' AS pix_receiver_city,
       whatsapp_phone_number_id                 AS fallback_channel,
       messaging_channels                       AS messaging
     FROM tenant_config
@@ -138,6 +143,8 @@ export async function loadCollectionContext(
     as_of: string;
     time_zone: string;
     pix_key: string | null;
+    pix_receiver_name: string | null;
+    pix_receiver_city: string | null;
     fallback_channel: string | null;
     messaging: Partial<MessagingChannelsSettings> | null;
   }>;
@@ -147,6 +154,10 @@ export async function loadCollectionContext(
     asOf: row?.as_of ?? new Date().toISOString().slice(0, 10),
     timeZone: row?.time_zone ?? DEFAULT_TIME_ZONE,
     pixKey: row?.pix_key ?? null,
+    pixReceiver:
+      row?.pix_receiver_name && row.pix_receiver_city
+        ? { name: row.pix_receiver_name, city: row.pix_receiver_city }
+        : null,
     fallbackChannel: row?.fallback_channel ?? null,
     // Mezcla sobre los defaults: filas anteriores a la columna quedan en "solo WhatsApp".
     messaging: { ...DEFAULT_MESSAGING_CHANNELS, ...(row?.messaging ?? {}) },
@@ -224,6 +235,7 @@ export function toReminderTarget(
     dueMinor: Number(row.due_minor),
     currency: row.currency,
     pixKey: ctx.pixKey,
+    pixReceiver: ctx.pixReceiver,
     asOfDate: ctx.asOf,
     lastInboundAt: lastInboundOn(channelId, row),
   };

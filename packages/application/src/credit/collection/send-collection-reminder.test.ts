@@ -26,6 +26,7 @@ const TARGET: CollectionReminderTarget = {
   dueMinor: 5_000_000,
   currency: "COP",
   pixKey: "pix@preztia.co",
+  pixReceiver: null,
   asOfDate: "2026-09-25",
   lastInboundAt: null,
 };
@@ -80,6 +81,42 @@ function setup(target: CollectionReminderTarget | null = TARGET) {
 }
 
 describe("SendCollectionReminderHandler", () => {
+  /**
+   * Especificación (Gherkin):
+   *   Dado un cliente con cuota en BRL y la cuenta que recibe con titular y ciudad
+   *   Cuando sale el recordatorio por el número oficial
+   *   Entonces llegan dos mensajes por el mismo canal: el texto y, aparte, el Pix copia e cola
+   *   Y el envío se audita una sola vez (un recordatorio por crédito y día).
+   */
+  it("con titular y ciudad: el Pix copia e cola sale en un mensaje aparte, auditado una vez", async () => {
+    const target: CollectionReminderTarget = {
+      ...TARGET,
+      currency: "BRL",
+      dueMinor: 4_500,
+      pixReceiver: { name: "Ana Souza", city: "Divinopolis" },
+    };
+    const { handler, sender, audit } = setup(target);
+
+    const result = await handler.sendToTarget(TENANT, target);
+
+    expect(sender.sent).toHaveLength(2);
+    expect(sender.sent[0]?.body).toContain("Pix copia e cola");
+    expect(sender.sent[1]?.body).toMatch(/^000201.*540545\.00/);
+    expect(sender.sent[1]?.to).toEqual(sender.sent[0]?.to);
+    expect(audit.recorded).toBe(1);
+    expect(result).toMatchObject({ sent: true });
+    expect(result.messagePreview).toContain(sender.sent[1]?.body);
+  });
+
+  it("sin titular ni ciudad: un solo mensaje, como hasta ahora", async () => {
+    const { handler, sender } = setup();
+
+    await handler.sendToTarget(TENANT, TARGET);
+
+    expect(sender.sent).toHaveLength(1);
+    expect(sender.sent[0]?.body).not.toContain("copia e cola");
+  });
+
   it("envía por el canal resuelto del cliente y audita el envío", async () => {
     const { handler, sender, audit } = setup();
 

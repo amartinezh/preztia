@@ -28,6 +28,7 @@ const candidate = (overrides: Partial<AssistedReminderCandidate> = {}): Assisted
   dueMinor: 4_000,
   currency: "BRL",
   pixKey: "pix@empresa.com.br",
+  pixReceiver: null,
   asOfDate: "2026-12-05",
   lastInboundAt: null,
   remindedToday: false,
@@ -97,6 +98,14 @@ describe("ListAssistedRemindersHandler", () => {
     expect(message).toContain("Olá, Amanda!");
     expect(message).toContain("R$ 40,00");
     expect(message).toContain("pix@empresa.com.br");
+  });
+
+  it("con titular y ciudad: el texto único lleva el Pix copia e cola al final (wa.me es un solo mensaje)", async () => {
+    const result = await list([candidate({ pixReceiver: { name: "Preztia", city: "Divinopolis" } })]);
+
+    const message = result.items[0]?.message ?? "";
+    expect(message).toContain("Pix copia e cola");
+    expect(message).toMatch(/\n\n000201\S+$/);
   });
 
   it("explica por qué el número oficial no puede enviarlo (misma regla que el envío)", async () => {

@@ -89,7 +89,8 @@ export interface AccountMessages {
 
 /** Recordatorio de cobro (cron o envío manual desde Cartera). */
 export interface ReminderMessages {
-  collectionReminder(input: { firstName: string; amount: string; pixKey: string }): string;
+  /** `withCopyPaste`: justo debajo va el Pix copia e cola con el monto (mensaje aparte). */
+  collectionReminder(input: { firstName: string; amount: string; pixKey: string; withCopyPaste: boolean }): string;
 }
 
 /** Negociación del plan de pago por chat. */

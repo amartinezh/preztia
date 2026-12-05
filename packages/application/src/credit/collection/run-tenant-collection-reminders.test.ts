@@ -18,6 +18,7 @@ const target = (creditId: string, overrides: Partial<CollectionReminderTarget> =
   dueMinor: 4_000,
   currency: "BRL",
   pixKey: "pix@empresa.com.br",
+  pixReceiver: null,
   asOfDate: "2026-12-05",
   lastInboundAt: recent,
   ...overrides,

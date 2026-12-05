@@ -88,6 +88,9 @@ const es = {
   "payments.reconcile.noAccounts.body":
     "Ninguna cuenta bancaria tiene activada la «Validación de pagos», así que no hubo banco al que consultar. Actívala en la cuenta y vuelve a conciliar.",
   "payments.reconcile.openAccounts": "Ir a cuentas bancarias",
+  "payments.reconcile.bankUnavailable.title": "Sin consulta al banco: {count}",
+  "payments.reconcile.bankUnavailable.body":
+    "Siguen pendientes porque su banco no tiene conexión directa con Preztia o no respondió. Se confirman cuando el banco avisa del pago (PicPay) o validándolos a mano desde su detalle.",
   "payments.register": "Registrar pago",
   "payments.noRouteBox":
     "No tienes una caja de ruta asignada: no puedes recibir efectivo. Pide a tu coordinador que te asigne una.",
@@ -926,6 +929,10 @@ const es = {
     "Todo lo que el chat (WhatsApp y Telegram) escribe a los clientes sale en este idioma: asistente, solicitud, cobros, saldos y recordatorios. Aplica desde el siguiente mensaje, también en conversaciones en curso. Los títulos de los documentos y la base de conocimiento los escribe la empresa (Ajustes → Canales / IA): tradúcelos si cambias de idioma; la IA ya responde en el idioma elegido.",
   "config.clientLanguageSaved": "Idioma activado: los próximos mensajes al cliente salen en este idioma ✓",
   "reminder.sendHourHint": "Hora local de la zona horaria de la empresa (Ajustes → General).",
+  "reminder.pixReceiverName": "Titular de la cuenta",
+  "reminder.pixReceiverCity": "Ciudad de la cuenta",
+  "reminder.pixCopyPasteHint":
+    "Con titular y ciudad, el recordatorio suma un Pix copia e cola con la cuota de cada cliente, en un mensaje aparte para copiarlo de un toque. Máximo 25 y 15 caracteres; las tildes se quitan solas.",
   "config.section.credits": "Créditos",
   "config.section.creditsHint": "Cómo se otorgan los créditos y de dónde salen sus condiciones.",
   "config.skipSundays": "No cobrar los domingos",
@@ -1871,6 +1878,9 @@ const ptBR: Partial<Record<MessageKey, string>> = {
   "payments.reconcile.noAccounts.body":
     "Nenhuma conta bancária está com a «Validação de pagamentos» ativada, então não havia banco para consultar. Ative-a na conta e concilie de novo.",
   "payments.reconcile.openAccounts": "Ir para contas bancárias",
+  "payments.reconcile.bankUnavailable.title": "Sem consulta ao banco: {count}",
+  "payments.reconcile.bankUnavailable.body":
+    "Continuam pendentes porque o banco não tem conexão direta com a Preztia ou não respondeu. São confirmados quando o banco avisa do pagamento (PicPay) ou validando-os manualmente no detalhe.",
   "payments.register": "Registrar pagamento",
   "payments.noRouteBox": "Você não tem uma caixa de rota atribuída: não pode receber dinheiro em espécie. Peça ao seu coordenador para atribuir uma.",
   "payments.receivingBox": "Caixa que recebe o dinheiro",
@@ -2648,6 +2658,10 @@ const ptBR: Partial<Record<MessageKey, string>> = {
   "config.timeZone": "Fuso horário da empresa",
   "config.timeZoneHint": "Define o que é \"hoje\" e a que hora cada dia é cortado: fechamentos de período, data dos pagamentos, prestação de contas do cobrador, carteira vencida e hora dos lembretes. Altere só se a empresa operar em outro país.",
   "reminder.sendHourHint": "Hora local do fuso horário da empresa (Ajustes → Geral).",
+  "reminder.pixReceiverName": "Titular da conta",
+  "reminder.pixReceiverCity": "Cidade da conta",
+  "reminder.pixCopyPasteHint":
+    "Com titular e cidade, o lembrete inclui um Pix copia e cola com a parcela de cada cliente, em uma mensagem separada para copiar com um toque. Máximo de 25 e 15 caracteres; os acentos são removidos automaticamente.",
   "config.section.credits": "Créditos",
   "config.section.creditsHint": "Como os créditos são concedidos e de onde saem suas condições.",
   "config.skipSundays": "Não cobrar aos domingos",

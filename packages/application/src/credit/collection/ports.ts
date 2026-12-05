@@ -1,6 +1,8 @@
 // Puertos del slice de COBRANZA por chat (WhatsApp o Telegram). La capa de aplicación los define; la
 // infraestructura (Drizzle/WhatsApp) los implementa (inversión de dependencias).
 
+import type { PixReceiver } from "@preztiaos/domain";
+
 /** Cliente a cobrar hoy, con todo lo que el caso de uso necesita para redactar y enviar. */
 export interface CollectionReminderTarget {
   readonly creditId: string;
@@ -18,6 +20,11 @@ export interface CollectionReminderTarget {
   readonly currency: string;
   /** Llave PIX del tenant para recibir el pago; null si el tenant aún no la configuró. */
   readonly pixKey: string | null;
+  /**
+   * Titular y ciudad de la cuenta que recibe; con ambos el recordatorio suma el Pix copia e cola
+   * con la cuota. null si la empresa aún no los configuró (el recordatorio sale solo con la llave).
+   */
+  readonly pixReceiver: PixReceiver | null;
   /** Fecha de negocio usada como "hoy" (ISO `YYYY-MM-DD`, en la zona horaria del tenant). */
   readonly asOfDate: string;
   /**

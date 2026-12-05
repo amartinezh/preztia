@@ -44,12 +44,17 @@ export interface CollectionReminderSettings {
   readonly enabled: boolean; // ¿Enviar recordatorios automáticos?
   readonly sendHourLocal: number; // Hora local de envío (0–23). Default: 7 (primera hora de la mañana).
   readonly pixKey: string | null; // Llave PIX del tenant para recibir el pago (se incluye en el mensaje).
+  // Titular y ciudad de la cuenta que recibe: con ambos el mensaje suma el Pix copia e cola con la cuota.
+  readonly pixReceiverName: string | null;
+  readonly pixReceiverCity: string | null;
 }
 
 export const DEFAULT_COLLECTION_REMINDER_SETTINGS: CollectionReminderSettings = {
   enabled: false,
   sendHourLocal: 7,
   pixKey: null,
+  pixReceiverName: null,
+  pixReceiverCity: null,
 };
 
 export const DEFAULT_OPERATIONAL_SETTINGS: OperationalSettings = {

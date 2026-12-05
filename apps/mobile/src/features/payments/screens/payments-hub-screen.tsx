@@ -156,6 +156,13 @@ export function PaymentsHubScreen() {
                   flagged: reconcile.data.flagged,
                 })}
               </Text>
+              {reconcile.data.bankUnavailable > 0 ? (
+                <Banner
+                  tone="warning"
+                  title={tf("payments.reconcile.bankUnavailable.title", { count: reconcile.data.bankUnavailable })}
+                  description={t("payments.reconcile.bankUnavailable.body")}
+                />
+              ) : null}
             </Stack>
           </Card>
         ) : null}

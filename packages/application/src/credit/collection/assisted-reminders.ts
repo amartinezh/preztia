@@ -114,6 +114,7 @@ export class ListAssistedRemindersHandler {
                   dueMinor: candidate.dueMinor,
                   currency: candidate.currency,
                   pixKey: candidate.pixKey,
+                  pixReceiver: candidate.pixReceiver,
                 },
                 language,
               )

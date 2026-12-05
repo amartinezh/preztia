@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { DomainError } from "../../shared/money";
 import type { PortfolioInstallment } from "../portfolio/installment";
 import {
+  buildCollectionReminder,
   buildCollectionReminderMessage,
   dailyDueMinor,
   formatMoneyMinor,
@@ -79,3 +80,51 @@ describe("buildCollectionReminderMessage", () => {
     ).toThrow(DomainError);
   });
 });
+
+/**
+ * Especificación (Gherkin):
+ *   Dado que la empresa configuró el titular y la ciudad de la cuenta que recibe
+ *   Cuando se arma el recordatorio en BRL
+ *   Entonces el texto avisa que abajo va el Pix copia e cola y el código sale aparte, con la cuota
+ *   Y la llave sigue en el texto como respaldo.
+ */
+describe("buildCollectionReminder", () => {
+  const BASE = { firstName: "Ana", dueMinor: 4500, currency: "BRL", pixKey: "ana@pix.com" };
+  const RECEIVER = { name: "Ana Souza", city: "Divinopolis" };
+
+  it("con titular y ciudad: código aparte con la cuota y la llave como respaldo", () => {
+    const reminder = buildCollectionReminder({ ...BASE, pixReceiver: RECEIVER });
+
+    expect(reminder.text).toContain("Pix copia e cola");
+    expect(reminder.text).toContain("ana@pix.com");
+    expect(reminder.text).not.toContain("000201");
+    expect(reminder.pixCopyPaste).toMatch(/^000201/);
+    expect(reminder.pixCopyPaste).toContain("540545.00");
+    expect(reminder.pixCopyPaste).toContain("ana@pix.com");
+  });
+
+  it("sin titular o ciudad: sin código y sin mencionarlo (como hasta ahora)", () => {
+    const reminder = buildCollectionReminder({ ...BASE, pixReceiver: null });
+
+    expect(reminder.pixCopyPaste).toBeNull();
+    expect(reminder.text).not.toContain("copia e cola");
+  });
+
+  it("en otra moneda no hay Pix: sin código aunque haya titular", () => {
+    const reminder = buildCollectionReminder({ ...BASE, currency: "COP", pixReceiver: RECEIVER });
+    expect(reminder.pixCopyPaste).toBeNull();
+  });
+
+  it("el texto único (envío asistido) lleva el código al final, tras una línea en blanco", () => {
+    const reminder = buildCollectionReminder({ ...BASE, pixReceiver: RECEIVER });
+    const single = buildCollectionReminderMessage({ ...BASE, pixReceiver: RECEIVER });
+    expect(single).toBe(`${reminder.text}\n\n${reminder.pixCopyPaste}`);
+  });
+
+  it("en portugués también anuncia el código", () => {
+    const reminder = buildCollectionReminder({ ...BASE, pixReceiver: RECEIVER }, "pt-BR");
+    expect(reminder.text).toContain("Pix copia e cola");
+    expect(reminder.text).toContain("Olá, Ana!");
+  });
+});
+

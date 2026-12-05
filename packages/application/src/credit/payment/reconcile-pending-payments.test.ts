@@ -50,7 +50,10 @@ class FakeReconciliation implements ReconciliationRepository {
   async applyVerification(input: Verification) {
     this.verified.push(input);
   }
-  async keepPending() {}
+  kept: Parameters<ReconciliationRepository["keepPending"]>[0][] = [];
+  async keepPending(input: Parameters<ReconciliationRepository["keepPending"]>[0]) {
+    this.kept.push(input);
+  }
   async flagSuspectedFraud() {}
 }
 
@@ -109,7 +112,14 @@ describe("ReconcilePendingPaymentsHandler", () => {
     const repo = new FakeReconciliation();
     const summary = await handler(repo, CONFIRMED_24000, []).execute({ tenantId: "t1" });
 
-    expect(summary).toEqual({ verificationAccounts: 0, processed: 0, verified: 0, stillPending: 0, flagged: 0 });
+    expect(summary).toEqual({
+      verificationAccounts: 0,
+      processed: 0,
+      verified: 0,
+      stillPending: 0,
+      bankUnavailable: 0,
+      flagged: 0,
+    });
     expect(repo.verified).toEqual([]);
   });
 
@@ -119,6 +129,47 @@ describe("ReconcilePendingPaymentsHandler", () => {
       tenantId: "t1",
     });
 
-    expect(summary).toEqual({ verificationAccounts: 2, processed: 1, verified: 1, stillPending: 0, flagged: 0 });
+    expect(summary).toEqual({
+      verificationAccounts: 2,
+      processed: 1,
+      verified: 1,
+      stillPending: 0,
+      bankUnavailable: 0,
+      flagged: 0,
+    });
+  });
+  /**
+   * Especificación (Gherkin):
+   *   Dado un pago pendiente y un banco que no se puede consultar (sin conexión directa o caído)
+   *   Cuando el operador concilia
+   *   Entonces el pago sigue pendiente sin gastar un intento
+   *   Y el resumen lo cuenta aparte, como pendiente porque el banco no se pudo consultar.
+   * Invariante: processed = verified + stillPending + flagged, y bankUnavailable ≤ stillPending.
+   */
+  it("banco no consultable: queda pendiente y se cuenta aparte", async () => {
+    const repo = new FakeReconciliation();
+    const unavailable: BankVerificationResult = {
+      verification: { status: "unavailable", reason: "banco_no_soportado" },
+    };
+    const summary = await handler(repo, unavailable).execute({ tenantId: "t1" });
+
+    expect(summary).toEqual({
+      verificationAccounts: 1,
+      processed: 1,
+      verified: 0,
+      stillPending: 1,
+      bankUnavailable: 1,
+      flagged: 0,
+    });
+    expect(repo.kept).toEqual([{ tenantId: "t1", paymentId: "pay-1", countAttempt: false }]);
+  });
+
+  it("banco consultado que no encuentra el pago: pendiente, pero NO cuenta como banco no consultable", async () => {
+    const repo = new FakeReconciliation();
+    const notFound: BankVerificationResult = { verification: { status: "not_found" } };
+    const summary = await handler(repo, notFound).execute({ tenantId: "t1" });
+
+    expect(summary.stillPending).toBe(1);
+    expect(summary.bankUnavailable).toBe(0);
   });
 });

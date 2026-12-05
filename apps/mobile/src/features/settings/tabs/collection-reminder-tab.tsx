@@ -1,5 +1,9 @@
 import { useState } from "react";
-import type { CollectionReminderSettings } from "@preztiaos/contracts";
+import {
+  PIX_RECEIVER_CITY_MAX,
+  PIX_RECEIVER_NAME_MAX,
+  type CollectionReminderSettings,
+} from "@preztiaos/contracts";
 import {
   Banner,
   Button,
@@ -19,6 +23,12 @@ import {
   useUpdateCollectionReminderSettings,
 } from "../api/queries";
 import { useSettingsDirty } from "../components/settings-dirty-context";
+
+/** Texto vacío o solo espacios → null (la API lo interpreta como "sin configurar"). */
+function blankToNull(text: string | null): string | null {
+  const trimmed = text?.trim() ?? "";
+  return trimmed ? trimmed : null;
+}
 
 /**
  * Tab COBRANZA: cron de recordatorios por WhatsApp (hora local + llave PIX). La hora es la de la
@@ -49,9 +59,13 @@ export function CollectionReminderTab({ canEdit }: { canEdit: boolean }) {
 
   const save = () => {
     setError(null);
-    const pixKey = form.pixKey && form.pixKey.trim() ? form.pixKey.trim() : null;
     update.mutate(
-      { ...form, pixKey },
+      {
+        ...form,
+        pixKey: blankToNull(form.pixKey),
+        pixReceiverName: blankToNull(form.pixReceiverName),
+        pixReceiverCity: blankToNull(form.pixReceiverCity),
+      },
       {
         onSuccess: (result) => {
           setSaved(true);
@@ -99,6 +113,25 @@ export function CollectionReminderTab({ canEdit }: { canEdit: boolean }) {
             onChangeText={(text) => set("pixKey", text)}
             autoCapitalize="none"
             placeholder="CPF/CNPJ, email, teléfono o llave aleatoria"
+          />
+        </Field>
+        <Text variant="caption" tone="muted">
+          {t("reminder.pixCopyPasteHint")}
+        </Text>
+        <Field label={t("reminder.pixReceiverName")}>
+          <Input
+            value={form.pixReceiverName ?? ""}
+            editable={canEdit}
+            onChangeText={(text) => set("pixReceiverName", text)}
+            maxLength={PIX_RECEIVER_NAME_MAX}
+          />
+        </Field>
+        <Field label={t("reminder.pixReceiverCity")}>
+          <Input
+            value={form.pixReceiverCity ?? ""}
+            editable={canEdit}
+            onChangeText={(text) => set("pixReceiverCity", text)}
+            maxLength={PIX_RECEIVER_CITY_MAX}
           />
         </Field>
 

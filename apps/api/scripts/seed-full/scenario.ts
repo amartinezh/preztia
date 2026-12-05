@@ -280,7 +280,13 @@ export const MAIN_SCENARIO: TenantScenario = {
   },
   // Apagado a propósito: con canales reales en producción, un recordatorio automático le
   // escribiría a los teléfonos de prueba. Se enciende desde Ajustes cuando se quiera probar.
-  reminder: { enabled: false, sendHourLocal: 8, pixKey: 'pix@preztia.co' },
+  reminder: {
+    enabled: false,
+    sendHourLocal: 8,
+    pixKey: 'pix@preztia.co',
+    pixReceiverName: null,
+    pixReceiverCity: null,
+  },
   messaging: {
     whatsappEnabled: true,
     telegramEnabled: true,
@@ -807,7 +813,13 @@ export const CO_SCENARIO: TenantScenario = {
     settlementAnchorDay: 1,
     settlementAutoClose: true,
   },
-  reminder: { enabled: false, sendHourLocal: 7, pixKey: null },
+  reminder: {
+    enabled: false,
+    sendHourLocal: 7,
+    pixKey: null,
+    pixReceiverName: null,
+    pixReceiverCity: null,
+  },
   messaging: {
     whatsappEnabled: true,
     telegramEnabled: false,
@@ -1020,7 +1032,13 @@ export const SUSPENDED_SCENARIO: TenantScenario = {
   language: 'pt-BR',
   countryCode: 'BR',
   operational: { timeZone: 'America/Sao_Paulo' },
-  reminder: { enabled: false, sendHourLocal: 7, pixKey: null },
+  reminder: {
+    enabled: false,
+    sendHourLocal: 7,
+    pixKey: null,
+    pixReceiverName: null,
+    pixReceiverCity: null,
+  },
   messaging: {
     whatsappEnabled: true,
     telegramEnabled: false,

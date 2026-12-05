@@ -148,7 +148,7 @@ export const PT_BR_CLIENT_MESSAGES: ClientMessages = {
   },
 
   reminder: {
-    collectionReminder: ({ firstName, amount, pixKey }) =>
+    collectionReminder: ({ firstName, amount, pixKey, withCopyPaste }) =>
       [
         `Olá, ${firstName}! 👋`,
         "",
@@ -156,6 +156,13 @@ export const PT_BR_CLIENT_MESSAGES: ClientMessages = {
         "Por favor, faça seu pagamento hoje por *PIX* para a chave:",
         pixKey,
         "",
+        ...(withCopyPaste
+          ? [
+              "Mais fácil: logo abaixo vai o código *Pix copia e cola* que já vem com o valor. " +
+                "Copie e cole no app do seu banco.",
+              "",
+            ]
+          : []),
         "Assim que concluir o pagamento, envie a *foto do comprovante* respondendo " +
           "diretamente neste mesmo chat. 🙏",
         "",

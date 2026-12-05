@@ -68,10 +68,16 @@ export type UpdateOperationalSettingsInput = z.infer<typeof updateOperationalSet
 // ── Configuración del CRON DE COBRANZA por WhatsApp (hora local + llave PIX) ──────────────────
 // `sendHourLocal` es la hora (0–23) en la zona horaria de la EMPRESA (`operationalSettings.timeZone`);
 // el cron horario la compara con la hora actual. Default: deshabilitado, 7:00 AM.
+// Titular y ciudad de la cuenta que recibe: con ambos el recordatorio suma el Pix copia e cola con
+// la cuota. Sus topes son los del BR Code del Banco Central (titular 25, ciudad 15 caracteres).
+export const PIX_RECEIVER_NAME_MAX = 25;
+export const PIX_RECEIVER_CITY_MAX = 15;
 export const collectionReminderSettings = z.object({
   enabled: z.boolean(),
   sendHourLocal: z.number().int().min(0).max(23),
   pixKey: z.string().trim().min(1).max(140).nullable(),
+  pixReceiverName: z.string().trim().min(1).max(PIX_RECEIVER_NAME_MAX).nullable(),
+  pixReceiverCity: z.string().trim().min(1).max(PIX_RECEIVER_CITY_MAX).nullable(),
 });
 export type CollectionReminderSettings = z.infer<typeof collectionReminderSettings>;
 
