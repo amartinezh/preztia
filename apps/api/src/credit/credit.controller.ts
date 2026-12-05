@@ -3,6 +3,8 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
+  HttpStatus,
   NotFoundException,
   Param,
   Post,
@@ -15,19 +17,23 @@ import {
   type CollectionCalendar,
 } from '@preztiaos/domain';
 import {
+  CancelCreditHandler,
   GrantCreditHandler,
   RegisterMigratedCreditHandler,
   quoteCredit,
 } from '@preztiaos/application';
 import {
+  cancelCreditInput,
   grantCreditInput,
   quoteCreditInput,
   registerMigratedCreditInput,
   listAccountsQuery,
   paginationQuery,
+  type CancelCreditOutput,
   type CreditQuoteOutput,
 } from '@preztiaos/contracts';
 import { CreditDrizzleRepository } from './credit.repository';
+import { CreditCancellationDrizzleRepository } from './credit-cancellation.repository';
 import { CreditQueryRepository } from './credit-query.repository';
 import { AccountsQueryRepository } from './accounts-query.repository';
 import { BorrowerPolicyRepository } from './borrower-policy.repository';
@@ -70,6 +76,10 @@ export class CreditController {
   // Carga de créditos del sistema anterior: sin cajas, sin cupo ni bloqueo de interés (solo ADMIN).
   private readonly migrateHandler = new RegisterMigratedCreditHandler(
     new MigratedCreditRepository(),
+  );
+  // Anular un crédito mal otorgado: revierte su desembolso a la caja de origen (solo ADMIN).
+  private readonly cancelHandler = new CancelCreditHandler(
+    new CreditCancellationDrizzleRepository(),
   );
   // Calendario de cobro de la empresa (domingos/feriados sin cuota): lo usan cotizar, otorgar y migrar.
   private readonly settings = new TenantConfigRepository();
@@ -175,6 +185,39 @@ export class CreditController {
       migratedBy: admin.userId,
       collectionCalendar: await this.collectionCalendar(tenant),
     });
+  }
+
+  /**
+   * Anula un crédito mal otorgado para volver a otorgarlo bien. Solo el ADMIN (devolver dinero a una
+   * caja es una decisión financiera) y solo sin abonos ni pagos en curso (regla del dominio, 409).
+   * Idempotente: el reintento con la misma `Idempotency-Key` no devuelve el dinero dos veces.
+   */
+  @Post('credits/:id/cancellation')
+  @HttpCode(HttpStatus.OK)
+  @Idempotent()
+  async cancel(
+    @Param('id') creditId: string,
+    @Body() body: unknown,
+    @Headers('x-tenant-id') tenantId: string | undefined,
+    @Headers('authorization') authorization: string | undefined,
+  ): Promise<CancelCreditOutput> {
+    const tenant = requireTenant(tenantId);
+    const admin = requireAdmin(authorization);
+    const dto = cancelCreditInput.parse(body);
+    const cancelled = await this.cancelHandler.execute({
+      tenantId: tenant,
+      creditId: uuid.parse(creditId),
+      cancelledBy: admin.userId,
+      reason: dto.reason,
+    });
+    return {
+      id: cancelled.id,
+      status: 'CANCELLED',
+      cancelledAt: cancelled.cancelledAt.toISOString(),
+      refundedCashBoxId: cancelled.refundedCashBoxId,
+      refundedMinor: cancelled.refundedMinor,
+      cancelledStops: cancelled.cancelledStops,
+    };
   }
 
   private async collectionCalendar(

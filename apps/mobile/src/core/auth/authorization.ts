@@ -21,6 +21,7 @@ export type Permission =
   | "cash:admin"
   | "credit:create"
   | "credit:read"
+  | "credit:cancel"
   | "payment:register"
   | "payment:reconcile"
   | "application:review";
@@ -38,6 +39,7 @@ const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
     "cash:admin",
     "credit:create",
     "credit:read",
+    "credit:cancel",
     "payment:register",
     "payment:reconcile",
     "application:review",

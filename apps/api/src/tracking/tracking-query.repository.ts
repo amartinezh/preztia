@@ -4,6 +4,7 @@ import { schema } from '@preztiaos/db';
 import { classifyBorrowerPosition } from '@preztiaos/domain';
 import type { ClientPosition, LocationPoint } from '@preztiaos/contracts';
 import { withTenantTxFor } from '../tenancy/unit-of-work';
+import { creditCarriesDebt } from '../credit/credit-debt';
 
 // Read models de TRACKING: recorrido de un cobrador, su último registro y la posición de los
 // clientes (deudores geolocalizados) con su estado. Solo lectura; RLS aísla por tenant.
@@ -66,9 +67,14 @@ export class TrackingQueryRepository {
           overdueCount: sql<number>`COUNT(*) FILTER (WHERE ${schema.installment.paidMinor} < ${schema.installment.amountDueMinor} AND ${schema.installment.dueDate} < ${today})`,
         })
         .from(schema.borrower)
+        // En el ON (no en el WHERE): un crédito anulado no cuenta como crédito ni como mora (A3),
+        // pero el cliente sigue en el mapa.
         .leftJoin(
           schema.credit,
-          eq(schema.credit.borrowerId, schema.borrower.id),
+          and(
+            eq(schema.credit.borrowerId, schema.borrower.id),
+            creditCarriesDebt,
+          ),
         )
         .leftJoin(
           schema.installment,

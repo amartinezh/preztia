@@ -92,6 +92,14 @@ export const accountDetail = z.object({
   /** Valor de la cuota representativa (la primera; la última absorbe el redondeo). */
   installmentValueMinor: z.number().int(),
   installments: z.array(accountInstallment),
+  /** Quién, cuándo y por qué se anuló; null si no está anulado (o si se anuló en el sistema anterior). */
+  cancellation: z
+    .object({
+      cancelledAt: z.string(),
+      cancelledByName: z.string().nullable(),
+      reason: z.string(),
+    })
+    .nullable(),
 });
 export type AccountDetail = z.infer<typeof accountDetail>;
 

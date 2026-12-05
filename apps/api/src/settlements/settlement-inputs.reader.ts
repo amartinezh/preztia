@@ -20,6 +20,7 @@ import {
 } from '@preztiaos/domain';
 import { type Tx } from '../tenancy/unit-of-work';
 import { readOperationalSettingsTx } from '../tenant-config/operational-settings.reader';
+import { carriesDebtSql } from '../credit/credit-debt';
 
 /** Rango de la liquidación: días de negocio [start, end) y sus instantes de corte [startsAt, endsAt). */
 export interface SettlementRange {
@@ -255,6 +256,8 @@ async function readPortfolio(
       WHERE created_at >= ${starts}::timestamptz AND created_at < ${ends}::timestamptz
         -- Un crédito migrado no se prestó en el período: se otorgó en el sistema anterior.
         AND origin <> 'MIGRATED'
+        -- Un crédito anulado no se prestó: su desembolso volvió a la caja (A3).
+        AND ${carriesDebtSql('credit')}
       GROUP BY zone_id
     ), due AS (
       SELECT c.zone_id,
@@ -265,6 +268,8 @@ async function readPortfolio(
                       THEN i.amount_due_minor - i.paid_minor ELSE 0 END) AS overdue
       FROM installment i
       JOIN credit c ON c.id = i.credit_id
+      -- Las cuotas de un crédito anulado no vencen ni entran en mora (A3).
+      WHERE ${carriesDebtSql('c')}
       GROUP BY c.zone_id
     )
     SELECT z.zone_id,

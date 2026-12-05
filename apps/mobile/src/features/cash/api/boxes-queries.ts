@@ -56,7 +56,8 @@ export interface TransactionFilters {
     | "ADJUSTMENT"
     | "UNIDENTIFIED"
     | "DEBT_CLOSURE"
-    | "COMMISSION";
+    | "COMMISSION"
+    | "DISBURSEMENT_REVERSAL";
   direction?: "IN" | "OUT";
   /** Cobrador dueño de la caja (su efectivo de ruta). */
   collectorId?: string;

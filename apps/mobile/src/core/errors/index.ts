@@ -48,6 +48,11 @@ export type ErrorMessageKey =
   | "errors.credit.legacyReferenceTaken"
   | "errors.credit.interestLocked"
   | "errors.credit.planInactive"
+  | "errors.credit.hasPayments"
+  | "errors.credit.alreadyCancelled"
+  | "errors.credit.notCancellable"
+  | "errors.credit.cancelled"
+  | "errors.credit.refundBoxInactive"
   | "errors.commission.aboveCap"
   | "errors.commission.boxNotAllowed"
   | "errors.commission.alreadyPaid"
@@ -106,6 +111,12 @@ const DOMAIN_CODE_KEYS: Record<string, ErrorMessageKey> = {
   INTEREST_LOCKED: "errors.credit.interestLocked",
   LEGACY_REFERENCE_TAKEN: "errors.credit.legacyReferenceTaken",
   PLAN_INACTIVE: "errors.credit.planInactive",
+  // Anulación de un crédito mal otorgado (ADMIN)
+  CREDIT_HAS_PAYMENTS: "errors.credit.hasPayments",
+  CREDIT_ALREADY_CANCELLED: "errors.credit.alreadyCancelled",
+  CREDIT_NOT_CANCELLABLE: "errors.credit.notCancellable",
+  CREDIT_CANCELLED: "errors.credit.cancelled",
+  REFUND_BOX_INACTIVE: "errors.credit.refundBoxInactive",
   // Comisiones del cobrador
   COMMISSION_ABOVE_CAP: "errors.commission.aboveCap",
   COMMISSION_BOX_NOT_ALLOWED: "errors.commission.boxNotAllowed",

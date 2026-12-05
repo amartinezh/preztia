@@ -13,6 +13,6 @@ export function creditStatusBadge(status: CreditStatus): { tone: BadgeTone; labe
     case "DEFAULTED":
       return { tone: "danger", label: "En mora" };
     case "CANCELLED":
-      return { tone: "warning", label: "Cancelado" };
+      return { tone: "warning", label: "Anulado" };
   }
 }

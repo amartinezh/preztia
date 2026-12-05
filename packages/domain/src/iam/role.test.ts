@@ -17,6 +17,13 @@ describe("can", () => {
     expect(can("ADMIN", "tenant:manage")).toBe(false);
   });
 
+  it("solo el ADMIN anula un crédito (revierte su desembolso)", () => {
+    expect(can("ADMIN", "credit:cancel")).toBe(true);
+    expect(can("COORDINATOR", "credit:cancel")).toBe(false);
+    expect(can("COLLECTOR", "credit:cancel")).toBe(false);
+    expect(can("SUPER_ADMIN", "credit:cancel")).toBe(false);
+  });
+
   it("COORDINATOR opera y crea cobradores, sin administrar el tenant", () => {
     expect(can("COORDINATOR", "collector:manage")).toBe(true);
     expect(can("COORDINATOR", "client:assign")).toBe(true);

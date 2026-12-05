@@ -25,6 +25,7 @@ import {
 } from '../tenant-config/tenant-timezone';
 import { loadTreasuryByClass } from '../cash/treasury-snapshot';
 import type { TreasuryByClass } from '../cash/treasury-by-class';
+import { creditCarriesDebt } from '../credit/credit-debt';
 
 // Umbral del veredicto antifraude a partir del cual un documento se considera intento de
 // fraude (SCORE_SUSPICIOUS en StructuralAntifraudService). Constante con nombre, sin número mágico.
@@ -95,10 +96,16 @@ export class DashboardQueryRepository {
           v: sql<number>`COALESCE(SUM(${schema.installment.amountDueMinor} - ${schema.installment.paidMinor}), 0)`,
         })
         .from(schema.installment)
+        .innerJoin(
+          schema.credit,
+          eq(schema.credit.id, schema.installment.creditId),
+        )
         .where(
           and(
             sql`${schema.installment.paidMinor} < ${schema.installment.amountDueMinor}`,
             sql`${schema.installment.dueDate} < ${today}`,
+            // Las cuotas de un crédito anulado no están en mora: ya no es deuda (A3).
+            creditCarriesDebt,
           ),
         );
 
@@ -195,10 +202,15 @@ export class DashboardQueryRepository {
 
     const [moves] = await tx
       .select({
-        lent: sql<number>`COALESCE(SUM(${schema.cashTransaction.amountMinor}) FILTER (WHERE ${schema.cashTransaction.kind} = ${DISBURSEMENT_KIND}), 0)`,
+        // Prestado = desembolsos de créditos vigentes: el de uno anulado volvió a su caja (A3).
+        lent: sql<number>`COALESCE(SUM(${schema.cashTransaction.amountMinor}) FILTER (WHERE ${schema.cashTransaction.kind} = ${DISBURSEMENT_KIND} AND ${creditCarriesDebt}), 0)`,
         expenses: sql<number>`COALESCE(SUM(${schema.cashTransaction.amountMinor}) FILTER (WHERE ${schema.cashTransaction.kind} = ${EXPENSE_KIND}), 0)`,
       })
       .from(schema.cashTransaction)
+      .leftJoin(
+        schema.credit,
+        eq(schema.credit.id, schema.cashTransaction.creditId),
+      )
       .where(withinDay(schema.cashTransaction.createdAt));
 
     return {

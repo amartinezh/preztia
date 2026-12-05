@@ -26,6 +26,8 @@ export type Permission =
   // Operativo (espejo del authorization.ts del cliente)
   | "credit:create"
   | "credit:read"
+  // Anular un crédito mal otorgado (revierte su desembolso): decisión exclusiva del ADMIN.
+  | "credit:cancel"
   | "payment:register"
   | "payment:reconcile"
   | "application:review";
@@ -43,6 +45,7 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "client:read",
     "credit:create",
     "credit:read",
+    "credit:cancel",
     "payment:register",
     "payment:reconcile",
     "application:review",

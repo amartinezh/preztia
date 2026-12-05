@@ -1,10 +1,18 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { GrantCreditInput, QuoteCreditInput, RegisterMigratedCreditInput } from "@preztiaos/contracts";
+import type {
+  CancelCreditInput,
+  GrantCreditInput,
+  QuoteCreditInput,
+  RegisterMigratedCreditInput,
+} from "@preztiaos/contracts";
 
 import { api, tenantHeader, unwrap } from "@/core/api/client";
 import { withRequestOptions } from "@/core/api/request-context";
 import { useDebouncedValue } from "@/core/hooks/use-debounced-value";
 import { cashBoxKeys } from "@/features/cash/api/boxes-queries";
+import { accountKeys } from "@/features/accounts/api/queries";
+import { dashboardKeys } from "@/features/dashboard/api/queries";
+import { reportingKeys } from "@/features/reporting/api/queries";
 
 const PAGE_SIZE = 20;
 
@@ -86,6 +94,35 @@ export function useGrantCredit() {
       void qc.invalidateQueries({ queryKey: creditKeys.list() });
       // Otorgar desembolsa: el saldo de la caja de origen bajó.
       void qc.invalidateQueries({ queryKey: cashBoxKeys.all });
+    },
+  });
+}
+
+/**
+ * Anula un crédito mal otorgado (solo ADMIN): queda CANCELLED y su desembolso vuelve a la caja de
+ * origen. La clave de idempotencia es estable por intento de formulario: el segundo toque o el
+ * reintento tras un timeout no devuelven el dinero dos veces.
+ */
+export function useCancelCredit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      creditId,
+      idempotencyKey,
+      ...body
+    }: CancelCreditInput & { creditId: string; idempotencyKey: string }) =>
+      unwrap(
+        await withRequestOptions({ idempotencyKey }, () =>
+          api.cancelCredit({ headers: tenantHeader(), params: { id: creditId }, body }),
+        ),
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: accountKeys.all });
+      void qc.invalidateQueries({ queryKey: creditKeys.all });
+      // El desembolso volvió a su caja y el crédito sale de la cartera y del "prestado hoy".
+      void qc.invalidateQueries({ queryKey: cashBoxKeys.all });
+      void qc.invalidateQueries({ queryKey: dashboardKeys.all });
+      void qc.invalidateQueries({ queryKey: reportingKeys.all });
     },
   });
 }

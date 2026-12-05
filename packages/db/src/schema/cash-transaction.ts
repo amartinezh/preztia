@@ -30,6 +30,8 @@ export const cashTxDirection = pgEnum("cash_tx_direction", ["IN", "OUT"]);
 //  UNIDENTIFIED → ingreso que no se pudo conciliar → caja TRANSIT.
 //  DEBT_CLOSURE → cierre (solo ADMIN) de la deuda del cobrador en su caja de ruta.
 //  COMMISSION   → pago de la comisión causada a un cobrador en una liquidación (liga al período).
+//  DISBURSEMENT_REVERSAL → reverso (IN) del desembolso de un crédito ANULADO: devuelve lo prestado
+//                 a la caja de origen (liga al mismo credit). El desembolso no se edita ni se borra.
 export const cashTxKind = pgEnum("cash_tx_kind", [
   "PAYMENT_IN",
   "DISBURSEMENT",
@@ -40,6 +42,7 @@ export const cashTxKind = pgEnum("cash_tx_kind", [
   "UNIDENTIFIED",
   "DEBT_CLOSURE",
   "COMMISSION",
+  "DISBURSEMENT_REVERSAL",
 ]);
 
 // Cómo se cerró la deuda del cobrador: PAYROLL = recuperada por nómina (no afecta la utilidad);
@@ -67,7 +70,8 @@ export const cashTransaction = pgTable(
     // Trazas al origen del movimiento (a lo sumo una poblada).
     paymentId: uuid("payment_id").references(() => payment.id),
     expenseId: uuid("expense_id").references(() => expense.id),
-    // Crédito que originó el egreso DISBURSEMENT (de qué caja/cuenta salió el préstamo).
+    // Crédito que originó el egreso DISBURSEMENT (de qué caja/cuenta salió el préstamo) o, si se
+    // anuló, el reverso DISBURSEMENT_REVERSAL que lo devolvió a esa misma caja.
     creditId: uuid("credit_id").references(() => credit.id),
     // Arqueo que justifica un asiento ADJUSTMENT: el ajuste siempre nace de un descuadre
     // verificado (evidencia), nunca de un monto libre.
@@ -105,9 +109,10 @@ export const cashTransaction = pgTable(
     byPaymentIdx: uniqueIndex("cash_tx_payment_idx")
       .on(t.paymentId)
       .where(sql`payment_id is not null`),
-    // Un crédito se desembolsa UNA sola vez: idempotencia del egreso (sin doble desembolso).
+    // Un crédito se desembolsa UNA sola vez y, si se anula, se revierte UNA sola vez: idempotencia
+    // del egreso y de su reverso (sin doble desembolso ni doble devolución).
     byCreditIdx: uniqueIndex("cash_tx_credit_idx")
-      .on(t.creditId)
+      .on(t.creditId, t.kind)
       .where(sql`credit_id is not null`),
     // Un gasto aprobado se paga UNA sola vez: idempotencia del egreso (sin doble cargo).
     byExpenseIdx: uniqueIndex("cash_tx_expense_idx")

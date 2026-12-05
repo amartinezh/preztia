@@ -1,6 +1,11 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { schema } from '@preztiaos/db';
-import { splitAllocations, type PaymentAllocation } from '@preztiaos/domain';
+import {
+  ConflictError,
+  carriesDebt,
+  splitAllocations,
+  type PaymentAllocation,
+} from '@preztiaos/domain';
 import { type Tx } from '../tenancy/unit-of-work';
 
 /**
@@ -68,17 +73,30 @@ export async function applyAllocationsTx(
   );
 }
 
-/** Capital del crédito y total a pagar (Σ cuotas), con la fila del crédito bloqueada. */
+/**
+ * Capital del crédito y total a pagar (Σ cuotas), con la fila del crédito bloqueada. Un crédito
+ * anulado no es deuda (A3): rechazarlo AQUÍ, bajo el mismo bloqueo que toma la anulación, cubre
+ * todas las vías de abono y serializa "abonar" con "anular" (nunca ambos).
+ */
 async function loadRepaymentTerms(
   tx: Tx,
   creditId: string,
 ): Promise<{ principalMinor: number; totalDueMinor: number }> {
   const [credit] = await tx
-    .select({ principalMinor: schema.credit.principalMinor })
+    .select({
+      principalMinor: schema.credit.principalMinor,
+      status: schema.credit.status,
+    })
     .from(schema.credit)
     .where(eq(schema.credit.id, creditId))
     .for('update');
   if (!credit) throw new Error(`Crédito ${creditId} no encontrado al abonar`);
+  if (!carriesDebt(credit.status)) {
+    throw new ConflictError(
+      'El crédito está anulado: no recibe abonos',
+      'CREDIT_CANCELLED',
+    );
+  }
 
   const [due] = await tx
     .select({

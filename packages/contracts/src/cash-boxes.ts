@@ -23,6 +23,7 @@ export const cashTxKind = z.enum([
   "UNIDENTIFIED",
   "DEBT_CLOSURE",
   "COMMISSION",
+  "DISBURSEMENT_REVERSAL",
 ]);
 
 // --- Cuentas bancarias ------------------------------------------------------

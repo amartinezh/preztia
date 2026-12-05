@@ -19,6 +19,8 @@ export const settlementConcept = z.enum([
   "COLLECTED",
   "UNIDENTIFIED",
   "DISBURSED",
+  // Reversos de desembolso de créditos anulados (fotos anteriores no lo traen: el record es parcial).
+  "DISBURSEMENTS_REVERSED",
   "EXPENSES",
   "WITHDRAWALS",
   "TRANSFERS_IN",

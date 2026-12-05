@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import type { AccountDetail } from "@preztiaos/contracts";
@@ -20,6 +20,7 @@ import {
 } from "@preztiaos/ui";
 
 import { Screen } from "@/components/screen";
+import { formatDateTime } from "@/core/locale/dates";
 import { useT, type MessageKey } from "@/core/i18n";
 import { useSession } from "@/core/auth/session";
 import { can } from "@/core/auth/authorization";
@@ -27,6 +28,7 @@ import { PaymentsList } from "@/features/payments/components/payments-list";
 import { CollectionSection } from "@/features/collections/components/collection-section";
 import { CollectionLogSection } from "@/features/collections/components/collection-log-section";
 import { useAccountDetail } from "../api/queries";
+import { CancelCreditModal } from "../components/cancel-credit-modal";
 
 type InstallmentStatus = AccountDetail["installments"][number]["status"];
 
@@ -61,6 +63,7 @@ export function AccountDetailScreen({
   const { role } = useSession();
   const query = useAccountDetail(creditId);
   const account = query.data;
+  const [cancelling, setCancelling] = useState(false);
 
   // "Crédito otorgado · cuota $X" una sola vez por llegada, con el dato del servidor (no el tecleado).
   const grantedAnnounced = useRef(false);
@@ -93,7 +96,11 @@ export function AccountDetailScreen({
   const reviewer = can(role, "application:review");
   // Saldado = el cliente pagó todo: no hay nada que cobrar y se le puede abrir otro crédito de inmediato.
   const settled = a.status === "SETTLED";
-  const canRegisterPayment = can(role, "payment:register") && !settled;
+  // Anulado = el crédito se otorgó por error y su desembolso volvió a la caja: no se cobra.
+  const cancelled = a.status === "CANCELLED";
+  const canRegisterPayment = can(role, "payment:register") && !settled && !cancelled;
+  // Solo se ofrece mientras no haya abonos (el servidor también lo exige, con pagos en revisión).
+  const canCancel = can(role, "credit:cancel") && a.status === "ACTIVE" && a.totalPaidMinor === 0;
   // Atajo: tocar una cuota sin pagar abre "Registrar pago" con lo necesario para cubrirla.
   const payThrough = (seq: number) => router.push(`/payment/${creditId}?through=${seq}` as Href);
 
@@ -127,13 +134,33 @@ export function AccountDetailScreen({
         ) : null}
 
         {settled ? <Banner tone="success" title={t("accounts.detail.settled")} /> : null}
-        {settled && can(role, "credit:create") ? (
+        {cancelled ? (
+          <Banner
+            tone="warning"
+            title={t("credit.cancelled.title")}
+            description={
+              a.cancellation
+                ? tf("credit.cancelled.detail", {
+                    when: formatDateTime(a.cancellation.cancelledAt, locale),
+                    who: a.cancellation.cancelledByName ?? "—",
+                    reason: a.cancellation.reason,
+                  })
+                : t("credit.cancelled.legacy")
+            }
+          />
+        ) : null}
+        {(settled || cancelled) && can(role, "credit:create") ? (
           <Button
             label={t("accounts.detail.newCredit")}
             block
-            // Mismo cliente y misma zona; `renewOf` sugiere el capital y los términos del crédito saldado.
+            // Mismo cliente y misma zona. `renewOf` sugiere el capital y los términos del crédito
+            // saldado; del anulado NO: se anuló justamente porque esos términos estaban mal.
             onPress={() =>
-              router.push(`/credit/new?borrowerId=${a.borrowerId}&zoneId=${a.zoneId}&renewOf=${creditId}` as Href)
+              router.push(
+                (settled
+                  ? `/credit/new?borrowerId=${a.borrowerId}&zoneId=${a.zoneId}&renewOf=${creditId}`
+                  : `/credit/new?borrowerId=${a.borrowerId}&zoneId=${a.zoneId}`) as Href,
+              )
             }
           />
         ) : null}
@@ -204,7 +231,18 @@ export function AccountDetailScreen({
           <Text variant="heading">{t("accounts.detail.payments")}</Text>
           <PaymentsList creditId={creditId} />
         </Stack>
+
+        {/* Al final y discreto: corregir un otorgamiento mal capturado no es una acción del día a día. */}
+        {canCancel ? (
+          <Stack gap="xs">
+            <Button label={t("credit.cancel.open")} variant="danger" block onPress={() => setCancelling(true)} />
+            <Text variant="caption" tone="muted" className="text-center">
+              {t("credit.cancel.hint")}
+            </Text>
+          </Stack>
+        ) : null}
       </Stack>
+      <CancelCreditModal account={a} visible={cancelling} onClose={() => setCancelling(false)} />
     </Screen>
   );
 }

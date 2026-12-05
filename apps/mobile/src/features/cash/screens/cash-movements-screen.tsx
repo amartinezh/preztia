@@ -37,6 +37,7 @@ const KINDS: readonly Kind[] = [
   "UNIDENTIFIED",
   "DEBT_CLOSURE",
   "COMMISSION",
+  "DISBURSEMENT_REVERSAL",
 ];
 
 // Una fecha local YYYY-MM-DD se convierte al datetime ISO del contrato: el "desde" abarca el

@@ -75,6 +75,43 @@ describe("conceptOf", () => {
     expect(conceptOf("DEBT_CLOSURE", "OUT", "WRITE_OFF")).toBe("DEBT_WRITE_OFF");
     expect(conceptOf("DEBT_CLOSURE", "OUT", "PAYROLL")).toBe("DEBT_PAYROLL");
   });
+
+  it("el reverso del desembolso de un crédito anulado es una entrada propia, no neta lo desembolsado", () => {
+    expect(conceptOf("DISBURSEMENT_REVERSAL", "IN", null)).toBe("DISBURSEMENTS_REVERSED");
+    expect(conceptOf("DISBURSEMENT_REVERSAL", "OUT", null)).toBe("OTHER_OUT");
+  });
+});
+
+describe("buildSettlement — crédito anulado", () => {
+  // Se desembolsan 60.000 y se anula el crédito el mismo período: el libro conserva ambos asientos.
+  const withReversal = buildSettlement({
+    boxes,
+    flows: [
+      flow({ cashBoxId: "banco", zoneId: "z-sur", kind: "DISBURSEMENT", direction: "OUT", amountMinor: 60_000 }),
+      flow({ cashBoxId: "banco", zoneId: "z-sur", kind: "DISBURSEMENT_REVERSAL", direction: "IN", amountMinor: 60_000 }),
+    ],
+    zones: [NORTE, SUR],
+    collectors: [],
+    portfolio: [],
+  });
+
+  it("la caja termina como empezó y cada fila muestra su asiento (I1)", () => {
+    const banco = withReversal.boxes.find((b) => b.cashBoxId === "banco")!;
+    expect(banco.closingMinor).toBe(banco.openingMinor);
+    expect(banco.concepts.DISBURSED).toBe(60_000);
+    expect(banco.concepts.DISBURSEMENTS_REVERSED).toBe(60_000);
+    const t = withReversal.totals;
+    expect(t.openingMinor + t.inMinor - t.outMinor).toBe(t.closingMinor);
+  });
+
+  it("I3: la zona del crédito recibe el reverso y cuadra con el total", () => {
+    const sur = withReversal.zones.find((z) => z.zoneId === "z-sur")!;
+    expect(sur.inMinor).toBe(60_000);
+    expect(sur.outMinor).toBe(60_000);
+    for (const c of SETTLEMENT_CONCEPTS) {
+      expect(withReversal.zones.reduce((a, z) => a + z.concepts[c], 0)).toBe(withReversal.totals.concepts[c]);
+    }
+  });
 });
 
 describe("buildSettlement — tesorería", () => {

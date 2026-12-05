@@ -142,6 +142,7 @@ Todo el dominio es **puro** (`@preztiaos/domain`, sin I/O ni framework) y está 
 - **`Money`** — valor inmutable en centavos; prohíbe mezclar monedas (`DomainError`).
 - **`buildSchedule`** — reparte el total en `n` cuotas; **la última absorbe el redondeo**. Invariante: `Σ amountDueMinor === total`.
 - **`installment` / `allocate-payment`** — estado de cuota y **asignación de un abono** a las cuotas (orden, tope `paid ≤ due`, saldo de cartera).
+- **`cancellation`** — anulación de un crédito mal otorgado (ADR #56): `assertCreditCancellable` (A1: solo ACTIVE sin abonos ni pagos en curso), `disbursementReversalOf` (A2: el reverso devuelve exactamente lo desembolsado, Σ = 0), `carriesDebt` (A3: un anulado no es deuda), `normalizeCancelReason` (A4).
 
 ### Credit Application + KYC
 - **`required-document`** — tipos de documento del checklist (`RequiredDocumentType`) y especificación (título/descripción/orden).
@@ -257,7 +258,45 @@ flowchart LR
 ```
 
 - **Cuota** (`installment_status`): `PENDING → PARTIALLY_PAID → PAID`; `OVERDUE` por vencimiento.
-- **Crédito** (`credit_status`): `PENDING · ACTIVE · SETTLED · DEFAULTED · CANCELLED`.
+- **Crédito** (`credit_status`): `PENDING · ACTIVE · SETTLED · DEFAULTED · CANCELLED`. `ACTIVE → SETTLED` al saldar la cartera; `ACTIVE → CANCELLED` solo por anulación del ADMIN sin abonos (ADR #56; terminal: no recibe abonos). Un `CANCELLED` sin `cancelled_at` viene del sistema anterior (carga de migrados).
+
+#### Spec: anular un crédito mal otorgado (ADR #56)
+
+```gherkin
+Escenario: El ADMIN anula un crédito sin abonos y el dinero vuelve a su caja
+  Dado un crédito ACTIVE de R$ 600 desembolsado desde "PicPay" sin ningún abono
+  Cuando el ADMIN lo anula con el motivo "Error de digitación: era R$ 800"
+  Entonces el crédito queda CANCELLED con quién, cuándo y el motivo
+  Y "PicPay" recibe un asiento IN DISBURSEMENT_REVERSAL de R$ 600 con la zona del desembolso
+  Y el libro conserva el DISBURSEMENT original y el cronograma no se borra
+  Y la anulación queda en audit_log ("CANCEL credit") en la misma transacción
+
+Escenario: Anular libera el cupo para otorgar el crédito correcto
+  Dado un cliente con cupo R$ 1.500 y un crédito de R$ 600 (saldo R$ 720)
+  Cuando el ADMIN anula ese crédito
+  Entonces se le puede otorgar enseguida uno de R$ 800
+
+Escenario: Con un abono ya no se anula
+  Dado un crédito con un abono de R$ 36 (o un pago en revisión, o una cobrança emitida)
+  Cuando el ADMIN intenta anularlo
+  Entonces responde 409 CREDIT_HAS_PAYMENTS y nada cambia
+
+Escenario: Un crédito anulado no recibe abonos ni se cobra
+  Dado un crédito CANCELLED
+  Cuando alguien registra un abono (efectivo, PIX o verificación manual)
+  Entonces responde 409 CREDIT_CANCELLED sin pago ni asiento
+  Y sus paradas de ruta abiertas quedaron CANCELLED al anularlo
+  Y no aparece en cartera, mora, cobros del día, mapa, liquidación ni "prestado hoy"
+
+Escenario: Anular es idempotente
+  Dado un crédito ya anulado
+  Cuando se reintenta con la misma Idempotency-Key, responde lo mismo sin otro reverso
+  Y con otra clave responde 409 CREDIT_ALREADY_CANCELLED
+
+Escenario: Solo el ADMIN anula
+  Cuando un COORDINATOR o un COLLECTOR intenta anular
+  Entonces responde 403
+```
 - **Verificación bancaria** (`bank_verification_status`): `CONFIRMED · NOT_FOUND · UNAVAILABLE`.
 - **Veredicto antifraude** (`validation_status`): `approved · suspicious · rejected` (= `FraudStatus`).
 - **Política de no verificados** (`unverified_payment_policy`): `HOLD` (no abona hasta conciliar) · `ALLOCATE` (abona de inmediato con el monto extraído).

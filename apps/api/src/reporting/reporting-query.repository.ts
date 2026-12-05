@@ -6,6 +6,7 @@ import { withTenantTxFor } from '../tenancy/unit-of-work';
 import { loadTreasuryByClass } from '../cash/treasury-snapshot';
 import { resolveTenantCurrency } from '../tenant-config/tenant-currency';
 import { csvCell } from '../shared/csv';
+import { creditCarriesDebt } from '../credit/credit-debt';
 
 // Read models de REPORTERÍA (CQRS): panel del tenant, resumen de cliente y export CSV. Derivan
 // de cartera/pagos/caja/operación; solo lectura, RLS aísla por tenant.
@@ -42,10 +43,16 @@ export class ReportingQueryRepository {
           v: sql<number>`COUNT(DISTINCT ${schema.installment.creditId})`,
         })
         .from(schema.installment)
+        .innerJoin(
+          schema.credit,
+          eq(schema.credit.id, schema.installment.creditId),
+        )
         .where(
           and(
             sql`${schema.installment.paidMinor} < ${schema.installment.amountDueMinor}`,
             sql`${schema.installment.dueDate} < ${today}`,
+            // Un crédito anulado no está en mora: ya no es deuda (A3).
+            creditCarriesDebt,
           ),
         );
 
@@ -78,6 +85,8 @@ export class ReportingQueryRepository {
             lte(schema.credit.createdAt, dayEnd),
             // Un crédito migrado no se prestó hoy: se otorgó en el sistema anterior.
             eq(schema.credit.origin, 'ORIGINATED'),
+            // Ni uno anulado: su desembolso volvió a la caja (A3).
+            creditCarriesDebt,
           ),
         );
 
@@ -158,7 +167,12 @@ export class ReportingQueryRepository {
           schema.credit,
           eq(schema.credit.id, schema.installment.creditId),
         )
-        .where(eq(schema.credit.borrowerId, input.borrowerId));
+        .where(
+          and(
+            eq(schema.credit.borrowerId, input.borrowerId),
+            creditCarriesDebt,
+          ),
+        );
 
       const [paid] = await tx
         .select({
@@ -225,6 +239,8 @@ export class ReportingQueryRepository {
           schema.installment,
           eq(schema.installment.creditId, schema.credit.id),
         )
+        // El listado exporta cuentas (deudas): un crédito anulado no lo es (A3).
+        .where(creditCarriesDebt)
         .groupBy(schema.credit.id, schema.borrower.id)
         .orderBy(desc(schema.credit.createdAt));
 

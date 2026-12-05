@@ -19,6 +19,7 @@ export * from "./tracking/ports";
 export * from "./tracking/record-location";
 export * from "./credit/grant-credit";
 export * from "./credit/quote-credit";
+export * from "./credit/cancel-credit";
 export * from "./credit/interest-guard";
 export * from "./credit/migration/register-migrated-credit";
 export * from "./credit/plan/ports";

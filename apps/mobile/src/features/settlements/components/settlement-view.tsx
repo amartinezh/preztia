@@ -25,6 +25,7 @@ const CONCEPT_ORDER: SettlementConcept[] = [
   "UNIDENTIFIED",
   "TRANSFERS_IN",
   "ADJUSTMENTS_IN",
+  "DISBURSEMENTS_REVERSED",
   "OTHER_IN",
   "DISBURSED",
   "EXPENSES",
@@ -328,6 +329,7 @@ function PeriodMovements({ view, money }: { view: View; money: (v: number) => st
   const ALL = "";
   const kinds: NonNullable<TransactionFilters["kind"]>[] = [
     "PAYMENT_IN", "DISBURSEMENT", "EXPENSE", "WITHDRAWAL", "TRANSFER", "ADJUSTMENT", "UNIDENTIFIED", "DEBT_CLOSURE", "COMMISSION",
+    "DISBURSEMENT_REVERSAL",
   ];
 
   const exportCsv = async () => {

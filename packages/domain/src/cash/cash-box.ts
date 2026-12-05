@@ -15,7 +15,9 @@ export type CashTxKind =
   | "ADJUSTMENT"
   | "UNIDENTIFIED"
   | "DEBT_CLOSURE"
-  | "COMMISSION";
+  | "COMMISSION"
+  // Reverso del desembolso de un crédito ANULADO: devuelve lo prestado a la caja de origen.
+  | "DISBURSEMENT_REVERSAL";
 
 /** Asiento ya registrado, reducido a lo que importa para el saldo. */
 export interface LedgerEntry {

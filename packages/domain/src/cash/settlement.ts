@@ -29,6 +29,7 @@ export type SettlementConcept =
   | "COLLECTED"
   | "UNIDENTIFIED"
   | "DISBURSED"
+  | "DISBURSEMENTS_REVERSED"
   | "EXPENSES"
   | "WITHDRAWALS"
   | "TRANSFERS_IN"
@@ -45,6 +46,7 @@ export const SETTLEMENT_CONCEPTS: readonly SettlementConcept[] = [
   "COLLECTED",
   "UNIDENTIFIED",
   "DISBURSED",
+  "DISBURSEMENTS_REVERSED",
   "EXPENSES",
   "WITHDRAWALS",
   "TRANSFERS_IN",
@@ -253,6 +255,9 @@ export function conceptOf(kind: CashTxKind, direction: CashTxDirection, debtType
       return inbound ? "UNIDENTIFIED" : "OTHER_OUT";
     case "DISBURSEMENT":
       return inbound ? "OTHER_IN" : "DISBURSED";
+    // Se muestra aparte (no neta lo desembolsado): el libro conserva el desembolso y su reverso.
+    case "DISBURSEMENT_REVERSAL":
+      return inbound ? "DISBURSEMENTS_REVERSED" : "OTHER_OUT";
     case "EXPENSE":
       return inbound ? "OTHER_IN" : "EXPENSES";
     case "WITHDRAWAL":

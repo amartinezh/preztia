@@ -106,6 +106,27 @@ export const registerMigratedCreditOutput = z.object({
   settled: z.boolean(),
 });
 
+// ANULACIÓN de un crédito mal otorgado (solo ADMIN): el crédito queda CANCELLED y su desembolso
+// vuelve a la caja de origen con un asiento compensatorio. Solo sin abonos ni pagos en curso.
+export const CANCEL_REASON_MIN = 10;
+export const CANCEL_REASON_MAX = 500;
+export const cancelCreditInput = z.object({
+  reason: z.string().trim().min(CANCEL_REASON_MIN).max(CANCEL_REASON_MAX),
+});
+export type CancelCreditInput = z.infer<typeof cancelCreditInput>;
+
+export const cancelCreditOutput = z.object({
+  id: z.string().uuid(),
+  status: z.literal("CANCELLED"),
+  cancelledAt: z.string(),
+  /** Caja a la que volvió el desembolso; null si el crédito no tuvo desembolso (migrado). */
+  refundedCashBoxId: z.string().uuid().nullable(),
+  refundedMinor: z.number().int(),
+  /** Paradas de ruta abiertas que se cancelaron con el crédito. */
+  cancelledStops: z.number().int(),
+});
+export type CancelCreditOutput = z.infer<typeof cancelCreditOutput>;
+
 export const grantCreditOutput = z.object({
   id: z.string().uuid(),
   installments: z.number().int(),
@@ -137,6 +158,15 @@ export const creditContract = c.router({
     body: registerMigratedCreditInput,
     responses: { 201: registerMigratedCreditOutput },
     summary: "Carga un crédito del sistema anterior con sus abonos históricos, sin mover cajas (ADMIN)",
+  },
+  cancelCredit: {
+    method: "POST",
+    path: "/credits/:id/cancellation",
+    pathParams: z.object({ id: z.string().uuid() }),
+    headers: z.object({ "x-tenant-id": z.string().uuid() }),
+    body: cancelCreditInput,
+    responses: { 200: cancelCreditOutput },
+    summary: "Anula un crédito sin abonos y devuelve su desembolso a la caja de origen (ADMIN)",
   },
   grantCredit: {
     method: "POST",

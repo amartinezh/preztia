@@ -12,6 +12,7 @@ import {
 } from 'drizzle-orm';
 import { schema } from '@preztiaos/db';
 import {
+  carriesDebt,
   daysOverdue,
   markOverdue,
   summarizeAccount,
@@ -33,6 +34,7 @@ import {
   borrowerSearchPredicate,
   containsPattern,
 } from '../borrowers/borrower-search';
+import { creditCarriesDebt } from './credit-debt';
 
 const MILLIS_PER_DAY = 86_400_000;
 
@@ -75,6 +77,8 @@ export class AccountsQueryRepository {
         );
       }
       if (input.status) filters.push(eq(schema.credit.status, input.status));
+      // "Solo en mora": un crédito anulado conserva cuotas sin pagar, pero no es deuda (A3).
+      if (input.onlyOverdue) filters.push(creditCarriesDebt);
       const where = filters.length ? and(...filters) : undefined;
 
       const earliestOverdue = sql<
@@ -126,24 +130,30 @@ export class AccountsQueryRepository {
         day,
       );
 
-      const items: AccountRow[] = rows.map((row) => ({
-        creditId: row.creditId,
-        borrowerId: row.borrowerId,
-        borrowerName: fullName(row.firstName, row.lastName),
-        nationalId: row.nationalId ?? null,
-        zonePath: row.zonePath ?? null,
-        startDate: row.startDate,
-        endDate: row.endDate,
-        totalDueMinor: Number(row.totalDue),
-        installmentsCount: row.installmentsCount,
-        paidCount: Number(row.paidCount),
-        daysOverdue: daysSince(row.earliestOverdue, today),
-        outstandingMinor: Number(row.totalDue) - Number(row.totalPaid),
-        collectedTodayMinor: collectedTodayByCredit.get(row.creditId) ?? 0,
-        dueTodayMinor: Number(row.dueToday),
-        currency: row.currency,
-        status: row.status,
-      }));
+      const items: AccountRow[] = rows.map((row) => {
+        // Un crédito anulado no debe, no vence ni se atrasa (A3): su cronograma queda como registro.
+        const isDebt = carriesDebt(row.status);
+        return {
+          creditId: row.creditId,
+          borrowerId: row.borrowerId,
+          borrowerName: fullName(row.firstName, row.lastName),
+          nationalId: row.nationalId ?? null,
+          zonePath: row.zonePath ?? null,
+          startDate: row.startDate,
+          endDate: row.endDate,
+          totalDueMinor: Number(row.totalDue),
+          installmentsCount: row.installmentsCount,
+          paidCount: Number(row.paidCount),
+          daysOverdue: isDebt ? daysSince(row.earliestOverdue, today) : 0,
+          outstandingMinor: isDebt
+            ? Number(row.totalDue) - Number(row.totalPaid)
+            : 0,
+          collectedTodayMinor: collectedTodayByCredit.get(row.creditId) ?? 0,
+          dueTodayMinor: isDebt ? Number(row.dueToday) : 0,
+          currency: row.currency,
+          status: row.status,
+        };
+      });
 
       const total = await this.countAccounts(
         tx,
@@ -179,6 +189,10 @@ export class AccountsQueryRepository {
           nationalId: schema.borrower.nationalId,
           phone: schema.borrower.phone,
           planName: schema.paymentPlan.name,
+          cancelledAt: schema.credit.cancelledAt,
+          cancelReason: schema.credit.cancelReason,
+          cancellerName: schema.appUser.displayName,
+          cancellerEmail: schema.appUser.email,
         })
         .from(schema.credit)
         .leftJoin(
@@ -188,6 +202,10 @@ export class AccountsQueryRepository {
         .leftJoin(
           schema.paymentPlan,
           eq(schema.paymentPlan.id, schema.credit.paymentPlanId),
+        )
+        .leftJoin(
+          schema.appUser,
+          eq(schema.appUser.id, schema.credit.cancelledBy),
         )
         .where(eq(schema.credit.id, input.creditId))
         .limit(1);
@@ -208,6 +226,8 @@ export class AccountsQueryRepository {
         status: row.status,
       }));
       const summary = summarizeAccount(installments);
+      // Un crédito anulado no debe ni se atrasa (A3); sus cuotas se muestran sin marcar vencidas.
+      const isDebt = carriesDebt(credit.status);
 
       return {
         creditId: credit.id,
@@ -227,13 +247,13 @@ export class AccountsQueryRepository {
         status: credit.status,
         totalDueMinor: summary.totalDueMinor,
         totalPaidMinor: summary.totalPaidMinor,
-        outstandingMinor: summary.outstandingMinor,
+        outstandingMinor: isDebt ? summary.outstandingMinor : 0,
         paidCount: summary.paidCount,
-        daysOverdue: daysOverdue(installments, today),
+        daysOverdue: isDebt ? daysOverdue(installments, today) : 0,
         installmentValueMinor: installments[0]?.amountDueMinor ?? 0,
         // El estado de cada cuota refleja el vencimiento al día de hoy (OVERDUE derivado).
         installments: installments.map((i) => {
-          const withOverdue = markOverdue(i, today);
+          const withOverdue = isDebt ? markOverdue(i, today) : i;
           return {
             seq: withOverdue.seq,
             dueDate: withOverdue.dueDate,
@@ -242,6 +262,7 @@ export class AccountsQueryRepository {
             status: withOverdue.status,
           };
         }),
+        cancellation: cancellationOf(credit),
       };
     });
   }
@@ -311,6 +332,21 @@ export class AccountsQueryRepository {
     const first = (result as unknown as Array<{ value: number }>)[0];
     return Number(first?.value ?? 0);
   }
+}
+
+/** Quién, cuándo y por qué se anuló; null si no hay datos de anulación (o no está anulado). */
+function cancellationOf(credit: {
+  cancelledAt: Date | null;
+  cancelReason: string | null;
+  cancellerName: string | null;
+  cancellerEmail: string | null;
+}): AccountDetail['cancellation'] {
+  if (!credit.cancelledAt || !credit.cancelReason) return null;
+  return {
+    cancelledAt: credit.cancelledAt.toISOString(),
+    cancelledByName: credit.cancellerName ?? credit.cancellerEmail ?? null,
+    reason: credit.cancelReason,
+  };
 }
 
 function fullName(first: string | null, last: string | null): string | null {
