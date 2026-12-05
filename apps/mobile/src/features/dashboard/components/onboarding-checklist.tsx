@@ -49,7 +49,9 @@ function ChecklistCard({ role }: { role: UserRole }) {
 
   const isAdmin = role === "ADMIN";
   const boxes = cash.data?.boxes ?? [];
-  const officeBoxes = boxes.filter((b) => b.type === "CASH" && b.assignedTo === null);
+  // Para prestar basta la liquidez disponible (oficina + bancos), la misma cifra de Inicio y Dinero:
+  // una empresa que opera solo por PIX tiene su capital en una caja BANK, no en efectivo.
+  const hasLendableFunds = (cash.data?.treasury.availableMinor ?? 0) > 0;
   const routeBoxes = boxes.filter((b) => b.type === "CASH" && b.assignedTo !== null);
   const hasActiveUser = (list: typeof coordinators) =>
     (list.data?.pages.flatMap((p) => p.items) ?? []).some((u) => u.active);
@@ -67,7 +69,7 @@ function ChecklistCard({ role }: { role: UserRole }) {
     {
       key: "officeBox",
       label: "onboarding.officeBox",
-      done: officeBoxes.some((b) => b.balanceMinor > 0),
+      done: hasLendableFunds,
       known: cash.isSuccess,
       href: "/cash/config" as Href,
       canResolve: can(role, "cash:admin"),
