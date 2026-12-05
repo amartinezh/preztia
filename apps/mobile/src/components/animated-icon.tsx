@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Dimensions, StyleSheet, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { brand } from '@preztiaos/ui';
 
 const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
 const DURATION = 600;
@@ -126,7 +127,9 @@ const styles = StyleSheet.create({
   },
   backgroundSolidColor: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#208AEF',
+    // Debe coincidir con el `backgroundColor` del splash en app.json (#4F46E5): este velo continúa
+    // el splash nativo y se desvanece, así que cualquier diferencia se vería como un parpadeo.
+    backgroundColor: brand[600],
     zIndex: 1000,
   },
 });
