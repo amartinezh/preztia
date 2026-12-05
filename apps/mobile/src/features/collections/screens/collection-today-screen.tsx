@@ -21,6 +21,10 @@ import { useDebouncedValue } from "@/core/hooks/use-debounced-value";
 import { useT, type MessageKey } from "@/core/i18n";
 import { usePendingPaymentsByCredit } from "@/core/offline/use-offline-operations";
 import { useCollectionToday } from "../api/today-queries";
+import { useAssistedReminders } from "../api/assisted-queries";
+import { WhatsappLogo } from "../components/whatsapp-logo";
+
+const REMINDER_ICON_SIZE = 18;
 
 type Filter = "PENDING" | "PAID_TODAY" | "UP_TO_DATE" | "ALL";
 const FILTERS: { value: Filter; key: MessageKey }[] = [
@@ -54,6 +58,9 @@ export function CollectionTodayScreen() {
   );
   const first = query.data?.pages[0];
   const filtered = debouncedSearch !== "" || filter !== "ALL";
+  // Envío asistido: cuántos clientes de su cartera aún no tienen el recordatorio de hoy.
+  const reminders = useAssistedReminders();
+  const reminderPage = reminders.data?.pages[0];
 
   const openDetail = (item: CollectionTodayItem) => {
     const qs = [
@@ -99,6 +106,20 @@ export function CollectionTodayScreen() {
                 </Text>
               ) : null}
             </Stack>
+
+            {reminderPage && reminderPage.total > 0 ? (
+              <Button
+                label={
+                  reminderPage.pendingCount > 0
+                    ? tf("assisted.openCount", { n: reminderPage.pendingCount })
+                    : t("assisted.open")
+                }
+                variant={reminderPage.pendingCount > 0 ? "primary" : "secondary"}
+                block
+                icon={(color) => <WhatsappLogo size={REMINDER_ICON_SIZE} color={color} />}
+                onPress={() => router.push("/collection-reminders" as Href)}
+              />
+            ) : null}
 
             {first ? (
               <TodaySummaryCard summary={first.summary} currency={first.currency} />

@@ -28,6 +28,7 @@ import { useExportAccounts } from "@/features/reporting/api/queries";
 import { creditStatusBadge } from "@/features/credit/components/credit-status";
 import { useAccountsList } from "@/features/accounts/api/queries";
 import { WhatsappReminderButton } from "@/features/collections/components/whatsapp-reminder-button";
+import { WhatsappLogo } from "@/features/collections/components/whatsapp-logo";
 
 // Filtro de estado de la cartera. TODOS se resuelven en servidor: "En mora" por `onlyOverdue` y
 // Activos/Pagados por `status` (filtrar las páginas cargadas escondía cuentas existentes).
@@ -89,6 +90,17 @@ export function PortfolioScreen() {
   // que la fila nunca se desborda de la columna.
   const inlineActions = isAtLeast("md");
   const moreItems: ActionMenuItem[] = [
+    // Envío asistido: recordatorios desde el WhatsApp propio a los clientes de su alcance.
+    ...(canRemind
+      ? [
+          {
+            key: "reminders",
+            label: t("assisted.open"),
+            icon: (color: string) => <WhatsappLogo size={ACTION_ICON_SIZE} color={color} />,
+            onSelect: () => router.push("/collection-reminders" as Href),
+          },
+        ]
+      : []),
     ...(canExport
       ? [
           {

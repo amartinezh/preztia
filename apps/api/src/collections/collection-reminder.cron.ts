@@ -31,7 +31,7 @@ export class CollectionReminderCron {
       try {
         const result = await this.runForTenant.run(tenantId);
         this.logger.log(
-          `tenant=${tenantId} total=${result.total} enviados=${result.sent} omitidos=${result.skipped}`,
+          `tenant=${tenantId} total=${result.total} enviados=${result.sent} omitidos=${result.skipped} motivos=${JSON.stringify(result.skippedByReason)}`,
         );
       } catch (err) {
         this.logger.error(

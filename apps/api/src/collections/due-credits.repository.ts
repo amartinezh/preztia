@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type {
   CollectionReminderTarget,
   DueCreditsReader,
@@ -14,30 +14,37 @@ import {
 } from '@preztiaos/domain';
 import { withTenantTxFor, type Tx } from '../tenancy/unit-of-work';
 import { channelReachableSql } from '../messaging/channel-reachability.sql';
+import { REMINDER_AUDIT_ACTION } from './collection-audit.log';
 
 // Datos de cobranza del tenant resueltos una vez por corrida: zona horaria (para "hoy"), llave PIX,
 // número heredado del tenant (respaldo cuando la zona no tiene canal) y proveedores habilitados.
-interface TenantCollectionContext {
+export interface TenantCollectionContext {
   asOf: string; // fecha de negocio (ISO YYYY-MM-DD) en la zona horaria del tenant
+  timeZone: string;
   pixKey: string | null;
   fallbackChannel: string | null;
   messaging: MessagingChannelsSettings;
 }
 
 // Fila cruda del agregado de cartera por crédito (cuota a cobrar a `asOf`).
-interface DueCreditRow {
+export interface DueCreditRow {
   credit_id: string;
   first_name: string;
+  last_name: string | null;
   phone: string | null;
   currency: string;
   due_minor: number | string;
   // Candidatos de canal (ADR #40): el último por el que el cliente escribió y los de la zona del
   // crédito, cada uno con su alcanzabilidad calculada en SQL (sin N+1 por cliente).
   last_inbound_channel: string | null;
+  // Instante (epoch ms) de ese último mensaje entrante: decide la ventana de 24 h de WhatsApp.
+  last_inbound_ms: number | string | null;
   last_inbound_reachable: boolean;
   zone_whatsapp: string | null;
   zone_telegram: string | null;
   zone_telegram_reachable: boolean;
+  // ¿Ya quedó hoy (día de negocio del tenant) un recordatorio en la bitácora? (oficial o asistido)
+  reminded_today: boolean;
 }
 
 /**
@@ -51,11 +58,13 @@ interface DueCreditRow {
 export class DueCreditsRepository implements DueCreditsReader {
   async listDue(tenantId: string): Promise<CollectionReminderTarget[]> {
     return withTenantTxFor(tenantId, async (tx) => {
-      const ctx = await this.loadContext(tx, tenantId);
-      const rows = await this.queryDueCredits(tx, ctx.asOf, null);
+      const ctx = await loadCollectionContext(tx, tenantId);
+      const rows = (await tx.execute(
+        dueCreditsSql(ctx, sql``),
+      )) as unknown as DueCreditRow[];
       return (
         rows
-          .map((row) => this.toTarget(row, ctx))
+          .map((row) => toReminderTarget(row, ctx))
           // Sin teléfono no hay a quién escribir; sin saldo no hay nada que cobrar. Sin canal
           // alcanzable el objetivo se conserva: el caso de uso lo cuenta como omitido con motivo.
           .filter(
@@ -70,10 +79,10 @@ export class DueCreditsRepository implements DueCreditsReader {
     creditId: string;
   }): Promise<CollectionReminderTarget | null> {
     return withTenantTxFor(input.tenantId, async (tx) => {
-      const ctx = await this.loadContext(tx, input.tenantId);
-      const [row] = await this.queryDueCredits(tx, ctx.asOf, input.creditId);
+      const ctx = await loadCollectionContext(tx, input.tenantId);
+      const [row] = await this.queryOne(tx, ctx, input.creditId);
       if (!row) return null;
-      return this.toTarget(row, ctx);
+      return toReminderTarget(row, ctx);
     });
   }
 
@@ -83,8 +92,8 @@ export class DueCreditsRepository implements DueCreditsReader {
     creditId: string;
   }): Promise<CreditCollectionPanel | null> {
     return withTenantTxFor(input.tenantId, async (tx) => {
-      const ctx = await this.loadContext(tx, input.tenantId);
-      const [row] = await this.queryDueCredits(tx, ctx.asOf, input.creditId);
+      const ctx = await loadCollectionContext(tx, input.tenantId);
+      const [row] = await this.queryOne(tx, ctx, input.creditId);
       if (!row) return null;
       return {
         creditId: row.credit_id,
@@ -99,99 +108,138 @@ export class DueCreditsRepository implements DueCreditsReader {
     });
   }
 
-  // Construye el objetivo de envío; null si falta teléfono. Sin canal alcanzable el objetivo SÍ se
-  // devuelve (channelId null): el caso de uso lo omite con motivo explícito y queda contado.
-  private toTarget(
-    row: DueCreditRow,
+  private async queryOne(
+    tx: Tx,
     ctx: TenantCollectionContext,
-  ): CollectionReminderTarget | null {
-    if (!row.phone) return null;
-    return {
-      creditId: row.credit_id,
-      firstName: row.first_name,
-      phone: row.phone,
-      channelId: chooseChannel(row, ctx),
-      dueMinor: Number(row.due_minor),
-      currency: row.currency,
-      pixKey: ctx.pixKey,
-      asOfDate: ctx.asOf,
-    };
-  }
-
-  private async loadContext(
-    tx: Tx,
-    tenantId: string,
-  ): Promise<TenantCollectionContext> {
-    const rows = (await tx.execute(sql`
-      SELECT
-        (now() AT TIME ZONE coalesce(operational_settings->>'timeZone', ${DEFAULT_TIME_ZONE}))::date::text AS as_of,
-        collection_reminder_settings->>'pixKey'  AS pix_key,
-        whatsapp_phone_number_id                 AS fallback_channel,
-        messaging_channels                       AS messaging
-      FROM tenant_config
-      WHERE tenant_id = ${tenantId}
-      LIMIT 1
-    `)) as unknown as Array<{
-      as_of: string;
-      pix_key: string | null;
-      fallback_channel: string | null;
-      messaging: Partial<MessagingChannelsSettings> | null;
-    }>;
-    const row = rows[0];
-    return {
-      // Sin fila de config aún: "hoy" en la zona horaria por defecto.
-      asOf: row?.as_of ?? new Date().toISOString().slice(0, 10),
-      pixKey: row?.pix_key ?? null,
-      fallbackChannel: row?.fallback_channel ?? null,
-      // Mezcla sobre los defaults: filas anteriores a la columna quedan en "solo WhatsApp".
-      messaging: { ...DEFAULT_MESSAGING_CHANNELS, ...(row?.messaging ?? {}) },
-    };
-  }
-
-  // Agregado por crédito activo: suma el saldo de las cuotas vencidas/vigentes a `asOf` y no
-  // saldadas. Con `creditId` filtra uno; sin él, todos los créditos activos del tenant.
-  private async queryDueCredits(
-    tx: Tx,
-    asOf: string,
-    creditId: string | null,
+    creditId: string,
   ): Promise<DueCreditRow[]> {
-    const creditFilter = creditId ? sql`AND c.id = ${creditId}` : sql``;
-    return (await tx.execute(sql`
-      WITH due AS (
-        SELECT
-          c.id              AS credit_id,
-          c.zone_id         AS zone_id,
-          b.first_name      AS first_name,
-          b.phone           AS phone,
-          c.currency        AS currency,
-          coalesce(sum(
-            CASE WHEN i.due_date <= ${asOf} AND i.status <> 'PAID'
-                 THEN i.amount_due_minor - i.paid_minor ELSE 0 END
-          ), 0)::bigint     AS due_minor
-        FROM credit c
-        JOIN borrower b ON b.id = c.borrower_id
-        LEFT JOIN installment i ON i.credit_id = c.id
-        WHERE c.status = 'ACTIVE' ${creditFilter}
-        GROUP BY c.id, c.zone_id, b.first_name, b.phone, c.currency
-      )
-      SELECT
-        due.credit_id, due.first_name, due.phone, due.currency, due.due_minor,
-        li.channel_id AS last_inbound_channel,
-        ${channelReachableSql(sql`li.channel_id`, sql`due.phone`)} AS last_inbound_reachable,
-        (SELECT min(w.phone_number_id) FROM whatsapp_channel w
-          WHERE w.zone_id = due.zone_id) AS zone_whatsapp,
-        tc.channel_id AS zone_telegram,
-        ${channelReachableSql(sql`tc.channel_id`, sql`due.phone`)} AS zone_telegram_reachable
-      FROM due
-      LEFT JOIN LATERAL (
-        SELECT cm.channel_id FROM conversation_message cm
-        WHERE cm.applicant_phone = due.phone AND cm.direction = 'INBOUND'
-        ORDER BY cm.created_at DESC
-        LIMIT 1
-      ) li ON true
-      LEFT JOIN telegram_channel tc ON tc.zone_id = due.zone_id
-    `)) as unknown as DueCreditRow[];
+    return (await tx.execute(
+      dueCreditsSql(ctx, sql`AND c.id = ${creditId}`),
+    )) as unknown as DueCreditRow[];
   }
+}
+
+/** Contexto de cobranza del tenant (hoy en su zona horaria, PIX, canal heredado, proveedores). */
+export async function loadCollectionContext(
+  tx: Tx,
+  tenantId: string,
+): Promise<TenantCollectionContext> {
+  const rows = (await tx.execute(sql`
+    SELECT
+      (now() AT TIME ZONE coalesce(operational_settings->>'timeZone', ${DEFAULT_TIME_ZONE}))::date::text AS as_of,
+      coalesce(operational_settings->>'timeZone', ${DEFAULT_TIME_ZONE}) AS time_zone,
+      collection_reminder_settings->>'pixKey'  AS pix_key,
+      whatsapp_phone_number_id                 AS fallback_channel,
+      messaging_channels                       AS messaging
+    FROM tenant_config
+    WHERE tenant_id = ${tenantId}
+    LIMIT 1
+  `)) as unknown as Array<{
+    as_of: string;
+    time_zone: string;
+    pix_key: string | null;
+    fallback_channel: string | null;
+    messaging: Partial<MessagingChannelsSettings> | null;
+  }>;
+  const row = rows[0];
+  return {
+    // Sin fila de config aún: "hoy" en la zona horaria por defecto.
+    asOf: row?.as_of ?? new Date().toISOString().slice(0, 10),
+    timeZone: row?.time_zone ?? DEFAULT_TIME_ZONE,
+    pixKey: row?.pix_key ?? null,
+    fallbackChannel: row?.fallback_channel ?? null,
+    // Mezcla sobre los defaults: filas anteriores a la columna quedan en "solo WhatsApp".
+    messaging: { ...DEFAULT_MESSAGING_CHANNELS, ...(row?.messaging ?? {}) },
+  };
+}
+
+/**
+ * Agregado por crédito activo: suma el saldo de las cuotas vencidas/vigentes a `asOf` y no
+ * saldadas, con los candidatos de canal y si ya hubo recordatorio hoy. `filter` es un fragmento
+ * `AND …` sobre `c` (credit), p. ej. un crédito concreto o el alcance del operador.
+ */
+export function dueCreditsSql(ctx: TenantCollectionContext, filter: SQL): SQL {
+  return sql`
+    WITH due AS (
+      SELECT
+        c.id              AS credit_id,
+        c.zone_id         AS zone_id,
+        b.first_name      AS first_name,
+        b.last_name       AS last_name,
+        b.phone           AS phone,
+        c.currency        AS currency,
+        coalesce(sum(
+          CASE WHEN i.due_date <= ${ctx.asOf} AND i.status <> 'PAID'
+               THEN i.amount_due_minor - i.paid_minor ELSE 0 END
+        ), 0)::bigint     AS due_minor
+      FROM credit c
+      JOIN borrower b ON b.id = c.borrower_id
+      LEFT JOIN installment i ON i.credit_id = c.id
+      WHERE c.status = 'ACTIVE' ${filter}
+      GROUP BY c.id, c.zone_id, b.first_name, b.last_name, b.phone, c.currency
+    ),
+    reminded AS (
+      -- Desde la medianoche del día de negocio del tenant (índice tenant_id + created_at).
+      SELECT DISTINCT a.entity_id FROM audit_log a
+      WHERE a.action = ${REMINDER_AUDIT_ACTION}
+        AND a.created_at >= (${ctx.asOf}::date::timestamp AT TIME ZONE ${ctx.timeZone})
+    )
+    SELECT
+      due.credit_id, due.first_name, due.last_name, due.phone, due.currency, due.due_minor,
+      li.channel_id AS last_inbound_channel,
+      (extract(epoch FROM li.created_at) * 1000)::bigint AS last_inbound_ms,
+      ${channelReachableSql(sql`li.channel_id`, sql`due.phone`)} AS last_inbound_reachable,
+      (SELECT min(w.phone_number_id) FROM whatsapp_channel w
+        WHERE w.zone_id = due.zone_id) AS zone_whatsapp,
+      tc.channel_id AS zone_telegram,
+      ${channelReachableSql(sql`tc.channel_id`, sql`due.phone`)} AS zone_telegram_reachable,
+      (rt.entity_id IS NOT NULL) AS reminded_today
+    FROM due
+    LEFT JOIN LATERAL (
+      SELECT cm.channel_id, cm.created_at FROM conversation_message cm
+      WHERE cm.applicant_phone = due.phone AND cm.direction = 'INBOUND'
+      ORDER BY cm.created_at DESC
+      LIMIT 1
+    ) li ON true
+    LEFT JOIN telegram_channel tc ON tc.zone_id = due.zone_id
+    LEFT JOIN reminded rt ON rt.entity_id = due.credit_id::text
+  `;
+}
+
+/**
+ * Objetivo de envío de una fila; null si falta teléfono. Sin canal alcanzable el objetivo SÍ se
+ * devuelve (channelId null): el caso de uso lo omite con motivo explícito y queda contado.
+ */
+export function toReminderTarget(
+  row: DueCreditRow,
+  ctx: TenantCollectionContext,
+): CollectionReminderTarget | null {
+  if (!row.phone) return null;
+  const channelId = chooseChannel(row, ctx);
+  return {
+    creditId: row.credit_id,
+    firstName: row.first_name,
+    phone: row.phone,
+    channelId,
+    dueMinor: Number(row.due_minor),
+    currency: row.currency,
+    pixKey: ctx.pixKey,
+    asOfDate: ctx.asOf,
+    lastInboundAt: lastInboundOn(channelId, row),
+  };
+}
+
+/**
+ * Último mensaje del cliente por el canal ELEGIDO. Si escribió por última vez a otro canal, no hay
+ * constancia de que la ventana de 24 h del elegido esté abierta: se trata como cerrada (null).
+ */
+function lastInboundOn(
+  channelId: string | null,
+  row: DueCreditRow,
+): string | null {
+  if (channelId === null || channelId !== row.last_inbound_channel) return null;
+  if (row.last_inbound_ms === null) return null;
+  return new Date(Number(row.last_inbound_ms)).toISOString();
 }
 
 /** Canal por el que se le puede escribir al cliente hoy (regla de dominio `chooseProactiveChannel`). */

@@ -21,6 +21,7 @@ const REASON_KEY: Record<NonNullable<SendReminderOutput["reason"]>, MessageKey> 
   NO_PIX_KEY: "reminder.reason.NO_PIX_KEY",
   NO_ACTIVE_CREDIT: "reminder.reason.NO_ACTIVE_CREDIT",
   NO_REACHABLE_CHANNEL: "reminder.reason.NO_REACHABLE_CHANNEL",
+  OUTSIDE_SERVICE_WINDOW: "reminder.reason.OUTSIDE_SERVICE_WINDOW",
 };
 
 // Nombre del canal por el que salió el recordatorio (el servidor elige el alcanzable).

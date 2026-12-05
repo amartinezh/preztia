@@ -1751,6 +1751,30 @@ const es = {
   "today.empty.filtered": "Ningún cliente coincide con la búsqueda o el filtro.",
   "today.empty.noClients": "Aún no tienes clientes asignados. Pide a tu coordinador que te asigne la ruta.",
   "today.allDone": "¡Cobraste todo lo de hoy!",
+  // ── Envío asistido de recordatorios (ADR #58) ─────────────────────────────────────────────
+  "reminder.reason.OUTSIDE_SERVICE_WINDOW":
+    "El cliente no le ha escrito al WhatsApp de la empresa en las últimas 24 horas y WhatsApp no deja enviarle un mensaje libre. Usa «Enviar recordatorios» para mandarlo desde tu WhatsApp.",
+  "assisted.title": "Enviar recordatorios",
+  "assisted.open": "Enviar recordatorios",
+  "assisted.openCount": "Enviar recordatorios ({n})",
+  "assisted.hint":
+    "Se abre tu WhatsApp con el mensaje ya escrito para cada cliente. Pulsa Enviar en WhatsApp y vuelve aquí para el siguiente.",
+  "assisted.progress": "{pending} por enviar de {total}",
+  "assisted.next": "Abrir siguiente: {name}",
+  "assisted.allDone": "Todos tus clientes con cuota hoy ya tienen su recordatorio.",
+  "assisted.empty": "Hoy no hay clientes con cuota por cobrar.",
+  "assisted.noPix":
+    "Configura la llave PIX de la empresa en Ajustes → Cobranza: el mensaje la necesita para que el cliente pueda pagar.",
+  "assisted.row.due": "Debe hoy {amount}",
+  "assisted.row.sent": "Recordatorio de hoy ya enviado",
+  "assisted.row.official": "El número de la empresa puede enviárselo",
+  "assisted.row.open": "Abrir",
+  "assisted.row.again": "Abrir de nuevo",
+  "assisted.block.OUTSIDE_SERVICE_WINDOW": "No ha escrito al WhatsApp de la empresa en 24 h",
+  "assisted.block.NO_REACHABLE_CHANNEL": "Sin canal de la empresa para escribirle",
+  "assisted.block.NO_PIX_KEY": "Falta la llave PIX de la empresa",
+  "assisted.openFailed": "No se pudo abrir WhatsApp en este dispositivo.",
+  "assisted.recordFailed": "Se abrió WhatsApp, pero no se pudo registrar el envío. Revisa tu conexión.",
 } as const;
 
 export type MessageKey = keyof typeof es;
@@ -3317,6 +3341,30 @@ const ptBR: Partial<Record<MessageKey, string>> = {
   "date.tomorrow": "Amanhã",
   "date.inTwoDays": "Em 2 dias",
   "date.monday": "Segunda-feira",
+  // ── Envio assistido de lembretes (ADR #58) ────────────────────────────────────────────────
+  "reminder.reason.OUTSIDE_SERVICE_WINDOW":
+    "O cliente não escreveu para o WhatsApp da empresa nas últimas 24 horas e o WhatsApp não permite enviar uma mensagem livre. Use «Enviar lembretes» para mandar pelo seu WhatsApp.",
+  "assisted.title": "Enviar lembretes",
+  "assisted.open": "Enviar lembretes",
+  "assisted.openCount": "Enviar lembretes ({n})",
+  "assisted.hint":
+    "O seu WhatsApp abre com a mensagem já escrita para cada cliente. Toque em Enviar no WhatsApp e volte aqui para o próximo.",
+  "assisted.progress": "{pending} para enviar de {total}",
+  "assisted.next": "Abrir próximo: {name}",
+  "assisted.allDone": "Todos os seus clientes com parcela hoje já receberam o lembrete.",
+  "assisted.empty": "Hoje não há clientes com parcela a cobrar.",
+  "assisted.noPix":
+    "Configure a chave PIX da empresa em Ajustes → Cobranza: a mensagem precisa dela para o cliente poder pagar.",
+  "assisted.row.due": "Deve hoje {amount}",
+  "assisted.row.sent": "Lembrete de hoje já enviado",
+  "assisted.row.official": "O número da empresa pode enviar",
+  "assisted.row.open": "Abrir",
+  "assisted.row.again": "Abrir de novo",
+  "assisted.block.OUTSIDE_SERVICE_WINDOW": "Não escreveu ao WhatsApp da empresa em 24 h",
+  "assisted.block.NO_REACHABLE_CHANNEL": "Sem canal da empresa para escrever",
+  "assisted.block.NO_PIX_KEY": "Falta a chave PIX da empresa",
+  "assisted.openFailed": "Não foi possível abrir o WhatsApp neste dispositivo.",
+  "assisted.recordFailed": "O WhatsApp abriu, mas não foi possível registrar o envio. Verifique sua conexão.",
 };
 
 const DICTS: Record<Locale, Partial<Record<MessageKey, string>>> = { es, "pt-BR": ptBR };

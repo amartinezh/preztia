@@ -5,8 +5,11 @@ import {
   type CollectionNoteRepository,
   type CollectionVisitAuditLog,
   type CollectionVisitRepository,
+  type AssistedReminderReader,
   type DueCreditsReader,
+  ListAssistedRemindersHandler,
   MarkCollectionVisitedHandler,
+  RecordAssistedReminderHandler,
   type OutboundTextSender,
   type ReminderIdempotencyStore,
   RunTenantCollectionRemindersHandler,
@@ -15,6 +18,7 @@ import {
 } from '@preztiaos/application';
 import { CollectionsController } from './collections.controller';
 import { DueCreditsRepository } from './due-credits.repository';
+import { AssistedRemindersRepository } from './assisted-reminders.repository';
 import { CriticalClientsRepository } from './critical-clients.repository';
 import { PortfolioMapRepository } from './portfolio-map.repository';
 import { OsrmRouteOptimizer } from './osrm-route-optimizer';
@@ -138,6 +142,30 @@ import { ClientLanguageRepository } from '../tenant-config/client-language.repos
     },
 
     CollectionReminderCron,
+
+    // Envío ASISTIDO: lista acotada al alcance del operador + constancia del envío (ADR #58).
+    AssistedRemindersRepository,
+    {
+      provide: ListAssistedRemindersHandler,
+      inject: [AssistedRemindersRepository, ClientLanguageRepository],
+      useFactory: (
+        reader: AssistedReminderReader,
+        languages: ClientLanguageRepository,
+      ) => new ListAssistedRemindersHandler(reader, languages),
+    },
+    {
+      provide: RecordAssistedReminderHandler,
+      inject: [
+        AssistedRemindersRepository,
+        ReminderIdempotencyRepository,
+        CollectionAuditLogAdapter,
+      ],
+      useFactory: (
+        reader: AssistedReminderReader,
+        idempotency: ReminderIdempotencyStore,
+        audit: CollectionAuditLog,
+      ) => new RecordAssistedReminderHandler(reader, idempotency, audit),
+    },
   ],
 })
 export class CollectionsModule {}

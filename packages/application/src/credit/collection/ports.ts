@@ -20,6 +20,11 @@ export interface CollectionReminderTarget {
   readonly pixKey: string | null;
   /** Fecha de negocio usada como "hoy" (ISO `YYYY-MM-DD`, en la zona horaria del tenant). */
   readonly asOfDate: string;
+  /**
+   * Último mensaje que el cliente envió por `channelId` (ISO 8601); null si nunca escribió por ese
+   * canal. Decide la ventana de atención de WhatsApp (`isFreeFormWindowOpen`).
+   */
+  readonly lastInboundAt: string | null;
 }
 
 /** Read model de cobranza: traduce cartera → objetivos de cobro a hoy (zona horaria del tenant). */
@@ -50,7 +55,11 @@ export interface ReminderIdempotencyStore {
   }): Promise<boolean>;
 }
 
-export type CollectionReminderTrigger = "MANUAL" | "CRON";
+/**
+ * Origen del recordatorio: MANUAL (botón en Cartera, sale por el número oficial), CRON (automático)
+ * o ASSISTED (la persona lo envía desde SU WhatsApp con el mensaje ya escrito).
+ */
+export type CollectionReminderTrigger = "MANUAL" | "CRON" | "ASSISTED";
 
 /** Bitácora append-only del envío de un recordatorio (auditabilidad, §3.7). */
 export interface CollectionAuditLog {
@@ -72,6 +81,7 @@ export interface SendReminderResult {
     | "NOTHING_DUE"
     | "NO_PIX_KEY"
     | "NO_REACHABLE_CHANNEL"
+    | "OUTSIDE_SERVICE_WINDOW"
     | "ALREADY_SENT_TODAY";
   readonly phone?: string;
   readonly dueMinor?: number;

@@ -8,6 +8,7 @@ import type {
   ReminderIdempotencyStore,
   SendReminderResult,
 } from "./ports";
+import { reminderReadiness } from "./reminder-readiness";
 
 /**
  * Caso de uso: envía UN recordatorio de cobro por el canal alcanzable del cliente (WhatsApp o
@@ -25,6 +26,8 @@ export class SendCollectionReminderHandler {
     private readonly idempotency: ReminderIdempotencyStore,
     private readonly audit: CollectionAuditLog,
     private readonly languages: ClientLanguageResolver,
+    // Reloj inyectable: la ventana de 24 h de WhatsApp depende de "ahora" (pruebas deterministas).
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   /** Envío MANUAL desde la vista de Cartera: resuelve el crédito y despacha. */
@@ -60,16 +63,16 @@ export class SendCollectionReminderHandler {
       dueMinor: target.dueMinor,
       currency: target.currency,
     };
-    if (target.dueMinor <= 0) return { sent: false, reason: "NOTHING_DUE", ...summary };
-    if (!target.pixKey) {
-      // El envío manual reporta el bloqueo (409); el cron solo lo omite y sigue con el resto.
-      if (trigger === "MANUAL") {
+    // Antes de reservar el día: un envío imposible (sin PIX, sin canal o fuera de la ventana de
+    // 24 h de WhatsApp, que Meta rechazaría después en silencio) no consume la idempotencia.
+    const readiness = reminderReadiness(target, this.now());
+    if (!readiness.ready) {
+      // El envío manual reporta la falta de PIX (409); el cron solo lo omite y sigue con el resto.
+      if (readiness.reason === "NO_PIX_KEY" && trigger === "MANUAL") {
         throw new ConflictError("El tenant no tiene configurada una llave PIX para cobrar");
       }
-      return { sent: false, reason: "NO_PIX_KEY", ...summary };
+      return { sent: false, reason: readiness.reason, ...summary };
     }
-    // Antes de reservar el día: un envío imposible no debe consumir la idempotencia.
-    if (!target.channelId) return { sent: false, reason: "NO_REACHABLE_CHANNEL", ...summary };
 
     const claimed = await this.idempotency.claimDailyReminder({
       tenantId,
@@ -83,12 +86,12 @@ export class SendCollectionReminderHandler {
         firstName: target.firstName,
         dueMinor: target.dueMinor,
         currency: target.currency,
-        pixKey: target.pixKey,
+        pixKey: readiness.pixKey,
       },
       await this.languages.byTenant(tenantId),
     );
     await this.sender.sendText(
-      { channelId: target.channelId, recipient: target.phone },
+      { channelId: readiness.channelId, recipient: target.phone },
       body,
     );
     await this.audit.recordReminderSent({
@@ -99,6 +102,6 @@ export class SendCollectionReminderHandler {
       dueMinor: target.dueMinor,
       currency: target.currency,
     });
-    return { sent: true, messagePreview: body, channelId: target.channelId, ...summary };
+    return { sent: true, messagePreview: body, channelId: readiness.channelId, ...summary };
   }
 }

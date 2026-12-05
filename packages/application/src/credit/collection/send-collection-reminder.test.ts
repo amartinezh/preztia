@@ -27,7 +27,14 @@ const TARGET: CollectionReminderTarget = {
   currency: "COP",
   pixKey: "pix@preztia.co",
   asOfDate: "2026-09-25",
+  lastInboundAt: null,
 };
+
+// Reloj fijo de las pruebas y un canal de WhatsApp (con ventana de 24 h, a diferencia de Telegram).
+const NOW = new Date("2026-09-25T13:00:00.000Z");
+const WHATSAPP_CHANNEL = "1521221661076430";
+const HOUR = 3_600_000;
+const hoursAgo = (h: number) => new Date(NOW.getTime() - h * HOUR).toISOString();
 
 class SpySender implements OutboundTextSender {
   sent: { to: OutboundRecipient; body: string }[] = [];
@@ -67,6 +74,7 @@ function setup(target: CollectionReminderTarget | null = TARGET) {
     idempotency,
     audit,
     languageOf("es"),
+    () => NOW,
   );
   return { handler, sender, idempotency, audit };
 }
@@ -90,6 +98,44 @@ describe("SendCollectionReminderHandler", () => {
     expect(result).toMatchObject({ sent: false, reason: "NO_REACHABLE_CHANNEL" });
     expect(sender.sent).toHaveLength(0);
     expect(idempotency.claims.size).toBe(0);
+  });
+
+  it("WhatsApp fuera de la ventana de 24 h: omite con motivo SIN consumir el día ni enviar", async () => {
+    const outside = { ...TARGET, channelId: WHATSAPP_CHANNEL, lastInboundAt: hoursAgo(30) };
+    const { handler, sender, idempotency, audit } = setup(outside);
+
+    await expect(handler.sendToTarget(TENANT, outside)).resolves.toMatchObject({
+      sent: false,
+      reason: "OUTSIDE_SERVICE_WINDOW",
+    });
+    await expect(
+      handler.sendForCredit({ tenantId: TENANT, creditId: "c-1", actorId: "u-1" }),
+    ).resolves.toMatchObject({ sent: false, reason: "OUTSIDE_SERVICE_WINDOW" });
+    expect(sender.sent).toHaveLength(0);
+    expect(idempotency.claims.size).toBe(0);
+    expect(audit.recorded).toBe(0);
+  });
+
+  it("WhatsApp sin ningún mensaje previo del cliente: también fuera de la ventana", async () => {
+    const { handler, sender } = setup();
+
+    const result = await handler.sendToTarget(TENANT, { ...TARGET, channelId: WHATSAPP_CHANNEL });
+
+    expect(result).toMatchObject({ sent: false, reason: "OUTSIDE_SERVICE_WINDOW" });
+    expect(sender.sent).toHaveLength(0);
+  });
+
+  it("WhatsApp dentro de la ventana: envía por el número oficial", async () => {
+    const { handler, sender } = setup();
+
+    const result = await handler.sendToTarget(TENANT, {
+      ...TARGET,
+      channelId: WHATSAPP_CHANNEL,
+      lastInboundAt: hoursAgo(2),
+    });
+
+    expect(result).toMatchObject({ sent: true, channelId: WHATSAPP_CHANNEL });
+    expect(sender.sent[0]?.to).toEqual({ channelId: WHATSAPP_CHANNEL, recipient: "5561999998888" });
   });
 
   it("el envío manual informa el mismo motivo (no 'sin crédito activo')", async () => {

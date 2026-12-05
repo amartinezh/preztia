@@ -13,16 +13,21 @@ import {
 import { z } from 'zod';
 import {
   AddCollectionObservationHandler,
+  ListAssistedRemindersHandler,
   MarkCollectionVisitedHandler,
+  RecordAssistedReminderHandler,
   SendCollectionReminderHandler,
 } from '@preztiaos/application';
 import {
   addCollectionObservationInput,
   criticalRouteInput,
+  listAssistedRemindersQuery,
   listCollectionTodayQuery,
   listVisitTargetsQuery,
   type CriticalRouteOutput,
+  type ListAssistedRemindersOutput,
   type MarkCollectionVisitedOutput,
+  type RecordAssistedReminderOutput,
   type SendReminderOutput,
 } from '@preztiaos/contracts';
 import { channelProviderOf } from '@preztiaos/domain';
@@ -45,6 +50,8 @@ const uuid = z.string().uuid();
 // desde el historial del cliente.
 const COLLECTOR_ROLES = ['COLLECTOR'] as const;
 const LOG_READER_ROLES = ['COLLECTOR', 'COORDINATOR', 'ADMIN'] as const;
+// Envío asistido: cada rol opera su alcance (cobrador: su cartera; coordinador: sus zonas; ADMIN: todo).
+const REMINDER_OPERATOR_ROLES = ['ADMIN', 'COORDINATOR', 'COLLECTOR'] as const;
 
 /**
  * Frontera HTTP de COBRANZA (vista de Cartera/Gestión de Créditos). El coordinador/ADMIN consulta
@@ -67,6 +74,8 @@ export class CollectionsController {
     private readonly collectionLog: CollectionLogRepository,
     private readonly addObservation: AddCollectionObservationHandler,
     private readonly markVisited: MarkCollectionVisitedHandler,
+    private readonly listAssisted: ListAssistedRemindersHandler,
+    private readonly recordAssisted: RecordAssistedReminderHandler,
   ) {}
 
   @Get('collections/critical-clients')
@@ -161,6 +170,44 @@ export class CollectionsController {
       messagePreview: result.messagePreview ?? null,
       channel: result.channelId ? channelProviderOf(result.channelId) : null,
     };
+  }
+
+  // ── Envío ASISTIDO: la persona abre SU WhatsApp con el recordatorio ya escrito ────────────
+
+  /** Clientes con cuota a hoy del alcance del operador, pendientes primero, con el mensaje listo. */
+  @Get('collections/assisted-reminders')
+  async listAssistedReminders(
+    @Headers('x-tenant-id') tenantId: string | undefined,
+    @Headers('authorization') authorization: string | undefined,
+    @Query() query: Record<string, string>,
+  ): Promise<ListAssistedRemindersOutput> {
+    const tenant = requireTenant(tenantId);
+    const session = requireRole(authorization, REMINDER_OPERATOR_ROLES);
+    const { page, pageSize } = listAssistedRemindersQuery.parse(query);
+    const result = await this.listAssisted.execute({
+      tenantId: tenant,
+      operator: session,
+      page,
+      pageSize,
+    });
+    return { ...result, items: [...result.items] };
+  }
+
+  /** Constancia de que se abrió el chat con el recordatorio; reserva el día (el automático no repite). */
+  @Post('credits/:creditId/assisted-reminder')
+  @HttpCode(200)
+  async recordAssistedReminder(
+    @Param('creditId') creditId: string,
+    @Headers('x-tenant-id') tenantId: string | undefined,
+    @Headers('authorization') authorization: string | undefined,
+  ): Promise<RecordAssistedReminderOutput> {
+    const tenant = requireTenant(tenantId);
+    const session = requireRole(authorization, REMINDER_OPERATOR_ROLES);
+    return this.recordAssisted.execute({
+      tenantId: tenant,
+      operator: session,
+      creditId: uuid.parse(creditId),
+    });
   }
 
   // ── Visitas de cobro en campo (perfil del COBRADOR) ──────────────────────────────────────

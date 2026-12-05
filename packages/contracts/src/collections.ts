@@ -43,6 +43,9 @@ export const sendReminderOutput = z.object({
       "NOTHING_DUE",
       "NO_PIX_KEY",
       "NO_REACHABLE_CHANNEL",
+      // WhatsApp solo entrega texto libre dentro de las 24 h siguientes al último mensaje del
+      // cliente; fuera de ella Meta lo rechaza en silencio. Se omite y se usa el envío asistido.
+      "OUTSIDE_SERVICE_WINDOW",
       "ALREADY_SENT_TODAY",
     ])
     .nullable(),
@@ -54,6 +57,51 @@ export const sendReminderOutput = z.object({
   messagePreview: z.string().nullable(),
 });
 export type SendReminderOutput = z.infer<typeof sendReminderOutput>;
+
+// ── Envío ASISTIDO de recordatorios ─────────────────────────────────────────────────────────
+// La persona (cobrador: su cartera; coordinador: sus zonas; ADMIN: todo) abre SU WhatsApp con el
+// recordatorio ya escrito para cada cliente con cuota a hoy y solo pulsa "Enviar". Cubre a quien el
+// número oficial no puede escribirle (fuera de la ventana de 24 h, sin canal).
+
+export const listAssistedRemindersQuery = paginationQuery;
+
+/** Por qué el número oficial NO puede enviar hoy el recordatorio (null: sí puede). */
+export const officialReminderBlock = z.enum(["NO_PIX_KEY", "NO_REACHABLE_CHANNEL", "OUTSIDE_SERVICE_WINDOW"]);
+export type OfficialReminderBlock = z.infer<typeof officialReminderBlock>;
+
+export const assistedReminderItem = z.object({
+  creditId: z.string().uuid(),
+  borrowerName: z.string(),
+  /** Teléfono del cliente (E.164 sin '+'): destino del chat. Solo dentro del alcance del operador. */
+  phone: z.string(),
+  dueMinor: z.number().int(),
+  currency: z.string(),
+  /** ¿Ya salió hoy un recordatorio (número oficial o asistido)? */
+  remindedToday: z.boolean(),
+  officialBlock: officialReminderBlock.nullable(),
+  /** Texto exacto del recordatorio en el idioma de atención; null si falta la llave PIX. */
+  message: z.string().nullable(),
+});
+export type AssistedReminderItem = z.infer<typeof assistedReminderItem>;
+
+export const listAssistedRemindersOutput = z.object({
+  /** Día de negocio del tenant (ISO `YYYY-MM-DD`). */
+  date: z.string(),
+  pixConfigured: z.boolean(),
+  /** Clientes del alcance aún sin recordatorio hoy (de toda la lista, no solo de la página). */
+  pendingCount: z.number().int(),
+  items: z.array(assistedReminderItem),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  total: z.number().int(),
+});
+export type ListAssistedRemindersOutput = z.infer<typeof listAssistedRemindersOutput>;
+
+export const recordAssistedReminderOutput = z.discriminatedUnion("recorded", [
+  z.object({ recorded: z.literal(true) }),
+  z.object({ recorded: z.literal(false), reason: z.literal("NOTHING_DUE") }),
+]);
+export type RecordAssistedReminderOutput = z.infer<typeof recordAssistedReminderOutput>;
 
 // ── Mapa de cobro: clientes críticos por alta mora (ruta de cobranza inteligente) ───────────
 // Cliente CRÍTICO: crédito activo con nº de cuotas vencidas ≥ umbral (env CRITICAL_OVERDUE_THRESHOLD)
@@ -279,6 +327,25 @@ export const collectionsContract = c.router({
     responses: { 200: sendReminderOutput },
     summary:
       "Envía manualmente el recordatorio de cobro por WhatsApp (idempotente por crédito y día)",
+  },
+  listAssistedReminders: {
+    method: "GET",
+    path: "/collections/assisted-reminders",
+    headers: tenantHeaders,
+    query: listAssistedRemindersQuery,
+    responses: { 200: listAssistedRemindersOutput },
+    summary:
+      "Clientes con cuota a hoy del alcance del operador, con el recordatorio listo para enviar desde su WhatsApp",
+  },
+  recordAssistedReminder: {
+    method: "POST",
+    path: "/credits/:creditId/assisted-reminder",
+    pathParams: z.object({ creditId: z.string().uuid() }),
+    headers: tenantHeaders,
+    body: z.object({}),
+    responses: { 200: recordAssistedReminderOutput },
+    summary:
+      "Registra que se abrió el WhatsApp del operador con el recordatorio (reserva el día: el automático no repite)",
   },
   listCriticalClients: {
     method: "GET",
