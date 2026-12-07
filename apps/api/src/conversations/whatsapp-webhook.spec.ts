@@ -71,6 +71,7 @@ describe('WhatsappWebhookController · autenticidad del evento', () => {
   const process$ = { execute: jest.fn() };
   // Bitácora de fallos: aquí solo interesa que el evento se rechace, no lo que se registre.
   const failures = { record: jest.fn() };
+  const deliveryFailures = { record: jest.fn() };
   const controller = new WhatsappWebhookController(
     process$ as unknown as ConstructorParameters<
       typeof WhatsappWebhookController
@@ -78,6 +79,9 @@ describe('WhatsappWebhookController · autenticidad del evento', () => {
     failures as unknown as ConstructorParameters<
       typeof WhatsappWebhookController
     >[1],
+    deliveryFailures as unknown as ConstructorParameters<
+      typeof WhatsappWebhookController
+    >[2],
   );
 
   beforeEach(() => {
@@ -155,4 +159,82 @@ describe('WhatsappWebhookController · autenticidad del evento', () => {
     ).resolves.toEqual({ received: true });
     expect(process$.execute).toHaveBeenCalledTimes(1);
   });
+
+  it('registra los avisos de NO entrega (sin el teléfono) e ignora los demás estados', async () => {
+    resolveCreds.mockResolvedValue({
+      accessToken: 'token',
+      appSecret: APP_SECRET,
+      graphVersion: 'v21.0',
+    });
+    const body = statusesBody([
+      { id: 'wamid.OK', status: 'delivered', recipient_id: '5561999997777' },
+      {
+        id: 'wamid.FAIL',
+        status: 'failed',
+        recipient_id: '5561999997777',
+        errors: [{ code: 131026, title: 'Message undeliverable' }],
+      },
+      { status: 'failed' }, // forma inesperada: se descarta sin romper el resto
+    ]);
+
+    await expect(
+      controller.receive(
+        body,
+        signatureFor(body, APP_SECRET),
+        requestWith(body),
+      ),
+    ).resolves.toEqual({ received: true });
+    expect(deliveryFailures.record).toHaveBeenCalledTimes(1);
+    expect(deliveryFailures.record).toHaveBeenCalledWith({
+      channelId: PHONE_NUMBER_ID,
+      messageId: 'wamid.FAIL',
+      code: 131026,
+      title: 'Message undeliverable',
+    });
+    expect(process$.execute).not.toHaveBeenCalled();
+  });
+
+  it('un aviso de no entrega con firma inválida NO se registra', async () => {
+    resolveCreds.mockResolvedValue({
+      accessToken: 'token',
+      appSecret: APP_SECRET,
+      graphVersion: 'v21.0',
+    });
+    const body = statusesBody([
+      { id: 'wamid.FAIL', status: 'failed', errors: [{ code: 131026 }] },
+    ]);
+
+    await expect(
+      controller.receive(
+        body,
+        signatureFor(body, 'otro-secreto'),
+        requestWith(body),
+      ),
+    ).rejects.toThrow(ForbiddenException);
+    expect(deliveryFailures.record).not.toHaveBeenCalled();
+  });
 });
+
+function statusesBody(statuses: unknown[]): unknown {
+  return {
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        id: 'WABA',
+        changes: [
+          {
+            field: 'messages',
+            value: {
+              messaging_product: 'whatsapp',
+              metadata: {
+                display_phone_number: '5561999998888',
+                phone_number_id: PHONE_NUMBER_ID,
+              },
+              statuses,
+            },
+          },
+        ],
+      },
+    ],
+  };
+}

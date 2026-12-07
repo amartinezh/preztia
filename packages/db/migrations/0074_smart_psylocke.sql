@@ -1,0 +1,1 @@
+ALTER TABLE "tenant_config" ALTER COLUMN "collection_reminder_settings" SET DEFAULT '{"enabled":false,"sendHourLocal":7,"pixKey":null,"pixReceiverName":null,"pixReceiverCity":null}'::jsonb;

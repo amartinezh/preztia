@@ -79,6 +79,7 @@ import { TenantConfigRepository } from '../tenant-config/tenant-config.repositor
 import { LoggingTextSender } from './text/logging-text-sender';
 import { ConversationMessageLog } from './conversation-message.log';
 import { ConversationFailureLog } from './conversation-failure.log';
+import { DeliveryFailureLog } from '../messaging/delivery-failure.log';
 import { PaymentsModule } from '../payments/payments.module';
 import { MediaRouterDispatcher } from '../payments/adapters/media-router.dispatcher';
 import {
@@ -333,6 +334,8 @@ import {
 
     // Bitácora de los mensajes que no se pudieron atender (clasificación de la bandeja).
     ConversationFailureLog,
+    // Avisos de "no entregado" del webhook de estados (recordatorios por plantilla, ADR #60).
+    DeliveryFailureLog,
 
     // Puertos del caso de uso de texto → adaptadores.
     { provide: CONFIG_REPOSITORY, useClass: TenantConfigDrizzleRepository },

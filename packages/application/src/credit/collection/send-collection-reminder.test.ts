@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ConflictError } from "@preztiaos/domain";
-import type { OutboundRecipient, OutboundTextSender } from "../../conversations/text/ports";
+import { ConflictError, type WhatsappTemplateMessage } from "@preztiaos/domain";
+import type {
+  OutboundRecipient,
+  OutboundTemplateSender,
+  OutboundTextSender,
+} from "../../conversations/text/ports";
 import type {
   CollectionAuditLog,
   CollectionReminderTarget,
@@ -24,6 +28,7 @@ const TARGET: CollectionReminderTarget = {
   phone: "5561999998888",
   channelId: "tg:7012345678",
   dueMinor: 5_000_000,
+  arrearsMinor: 0,
   currency: "COP",
   pixKey: "pix@preztia.co",
   pixReceiver: null,
@@ -44,6 +49,14 @@ class SpySender implements OutboundTextSender {
   }
 }
 
+class SpyTemplates implements OutboundTemplateSender {
+  sent: { to: OutboundRecipient; template: WhatsappTemplateMessage }[] = [];
+  async sendTemplate(to: OutboundRecipient, template: WhatsappTemplateMessage) {
+    this.sent.push({ to, template });
+    return { messageId: `wamid.${this.sent.length}` };
+  }
+}
+
 class MemoryIdempotency implements ReminderIdempotencyStore {
   claims = new Set<string>();
   async claimDailyReminder(input: { creditId: string; date: string }): Promise<boolean> {
@@ -56,12 +69,16 @@ class MemoryIdempotency implements ReminderIdempotencyStore {
 
 class SpyAudit implements CollectionAuditLog {
   recorded = 0;
-  async recordReminderSent(): Promise<void> {
+  entries: Parameters<CollectionAuditLog["recordReminderSent"]>[0][] = [];
+  async recordReminderSent(input: Parameters<CollectionAuditLog["recordReminderSent"]>[0]): Promise<void> {
     this.recorded += 1;
+    this.entries.push(input);
   }
 }
 
-function setup(target: CollectionReminderTarget | null = TARGET) {
+// Por defecto el tenant atiende en español, idioma SIN plantillas aprobadas: fuera de la ventana
+// se omite. En portugués (Brasil) la empresa tiene las plantillas: fuera de la ventana sale una.
+function setup(target: CollectionReminderTarget | null = TARGET, language: ClientLanguage = "es") {
   const reader: DueCreditsReader = {
     listDue: async () => (target ? [target] : []),
     findDueCredit: async () => target,
@@ -69,15 +86,17 @@ function setup(target: CollectionReminderTarget | null = TARGET) {
   const sender = new SpySender();
   const idempotency = new MemoryIdempotency();
   const audit = new SpyAudit();
+  const templates = new SpyTemplates();
   const handler = new SendCollectionReminderHandler(
     reader,
     sender,
     idempotency,
     audit,
-    languageOf("es"),
+    languageOf(language),
+    templates,
     () => NOW,
   );
-  return { handler, sender, idempotency, audit };
+  return { handler, sender, idempotency, audit, templates };
 }
 
 describe("SendCollectionReminderHandler", () => {
@@ -173,6 +192,87 @@ describe("SendCollectionReminderHandler", () => {
 
     expect(result).toMatchObject({ sent: true, channelId: WHATSAPP_CHANNEL });
     expect(sender.sent[0]?.to).toEqual({ channelId: WHATSAPP_CHANNEL, recipient: "5561999998888" });
+  });
+
+  /**
+   * Especificación (Gherkin):
+   *   Dado un cliente de Brasil que no le escribe al número de la empresa hace más de 24 h
+   *   Y la empresa tiene aprobadas las plantillas de recordatorio en portugués
+   *   Cuando sale el recordatorio por el número oficial
+   *   Entonces sale la plantilla aprobada (no texto libre, que Meta rechazaría en silencio)
+   *   Y queda auditada con el id del mensaje para cruzar luego si Meta no la entregó.
+   */
+  it("fuera de la ventana con plantillas aprobadas: sale la plantilla, auditada con su id", async () => {
+    const outside: CollectionReminderTarget = {
+      ...TARGET,
+      currency: "BRL",
+      dueMinor: 4_000,
+      channelId: WHATSAPP_CHANNEL,
+      lastInboundAt: hoursAgo(30),
+      pixReceiver: { name: "Ana Souza", city: "Divinopolis" },
+    };
+    const { handler, sender, templates, audit } = setup(outside, "pt-BR");
+
+    const result = await handler.sendToTarget(TENANT, outside);
+
+    expect(sender.sent).toHaveLength(0); // ni texto libre ni Pix copia e cola fuera de la ventana
+    expect(templates.sent).toHaveLength(1);
+    expect(templates.sent[0]?.to).toEqual({ channelId: WHATSAPP_CHANNEL, recipient: "5561999998888" });
+    expect(templates.sent[0]?.template).toMatchObject({
+      name: "lembrete_parcela",
+      bodyParams: ["Ana", "R$ 40,00", "pix@preztia.co"],
+    });
+    expect(result).toMatchObject({ sent: true, delivery: "TEMPLATE" });
+    expect(result.messagePreview).toContain("Lembramos que sua parcela de hoje é de R$ 40,00.");
+    expect(audit.entries[0]).toMatchObject({ trigger: "CRON", delivery: "TEMPLATE", messageId: "wamid.1" });
+  });
+
+  it("fuera de la ventana con atraso: plantilla de atraso con el total y lo atrasado", async () => {
+    const outside: CollectionReminderTarget = {
+      ...TARGET,
+      currency: "BRL",
+      dueMinor: 12_000,
+      arrearsMinor: 8_000,
+      channelId: WHATSAPP_CHANNEL,
+    };
+    const { handler, templates } = setup(outside, "pt-BR");
+
+    await handler.sendForCredit({ tenantId: TENANT, creditId: "c-1", actorId: "u-1" });
+
+    expect(templates.sent[0]?.template).toMatchObject({
+      name: "lembrete_parcela_atraso",
+      bodyParams: ["Ana", "R$ 120,00", "R$ 80,00", "pix@preztia.co"],
+    });
+  });
+
+  it("dentro de la ventana con plantillas aprobadas: sigue saliendo el texto libre (no la plantilla)", async () => {
+    const inside: CollectionReminderTarget = {
+      ...TARGET,
+      currency: "BRL",
+      dueMinor: 12_000,
+      arrearsMinor: 8_000,
+      channelId: WHATSAPP_CHANNEL,
+      lastInboundAt: hoursAgo(1),
+    };
+    const { handler, sender, templates, audit } = setup(inside, "pt-BR");
+
+    const result = await handler.sendToTarget(TENANT, inside);
+
+    expect(templates.sent).toHaveLength(0);
+    expect(sender.sent[0]?.body).toContain("que inclui R$ 80,00 de parcelas anteriores");
+    expect(result).toMatchObject({ sent: true, delivery: "FREE_FORM" });
+    expect(audit.entries[0]).toMatchObject({ delivery: "FREE_FORM", messageId: null });
+  });
+
+  it("si Meta rechaza la plantilla, el error sube y el envío NO se audita como hecho", async () => {
+    const outside: CollectionReminderTarget = { ...TARGET, currency: "BRL", channelId: WHATSAPP_CHANNEL };
+    const { handler, templates, audit } = setup(outside, "pt-BR");
+    templates.sendTemplate = async () => {
+      throw new Error("WhatsApp Send API respondió 400");
+    };
+
+    await expect(handler.sendToTarget(TENANT, outside)).rejects.toThrow("400");
+    expect(audit.recorded).toBe(0);
   });
 
   it("el envío manual informa el mismo motivo (no 'sin crédito activo')", async () => {

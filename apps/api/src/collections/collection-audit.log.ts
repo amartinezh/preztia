@@ -3,6 +3,7 @@ import { schema } from '@preztiaos/db';
 import type {
   CollectionAuditLog,
   CollectionReminderTrigger,
+  ReminderDelivery,
 } from '@preztiaos/application';
 import { withTenantTxFor } from '../tenancy/unit-of-work';
 
@@ -24,6 +25,8 @@ export class CollectionAuditLogAdapter implements CollectionAuditLog {
     trigger: CollectionReminderTrigger;
     dueMinor: number;
     currency: string;
+    delivery?: ReminderDelivery;
+    messageId?: string | null;
   }): Promise<void> {
     await withTenantTxFor(input.tenantId, async (tx) => {
       await tx.insert(schema.auditLog).values({
@@ -36,6 +39,9 @@ export class CollectionAuditLogAdapter implements CollectionAuditLog {
           trigger: input.trigger,
           dueMinor: input.dueMinor,
           currency: input.currency,
+          // Vía y wamid: el read model cruza el wamid con los avisos de "no entregado" de Meta.
+          ...(input.delivery ? { delivery: input.delivery } : {}),
+          ...(input.messageId ? { messageId: input.messageId } : {}),
         },
       });
     });

@@ -26,18 +26,26 @@ const candidate = (overrides: Partial<AssistedReminderCandidate> = {}): Assisted
   phone: "5531999990000",
   channelId: WHATSAPP,
   dueMinor: 4_000,
+  arrearsMinor: 0,
   currency: "BRL",
   pixKey: "pix@empresa.com.br",
   pixReceiver: null,
   asOfDate: "2026-12-05",
   lastInboundAt: null,
   remindedToday: false,
+  remindedVia: null,
+  deliveryFailure: null,
   ...overrides,
 });
 
 const portugues: ClientLanguageResolver = {
   byTenant: async () => "pt-BR" as ClientLanguage,
   byChannel: async () => "pt-BR" as ClientLanguage,
+};
+// Español: la empresa no tiene plantillas aprobadas en ese idioma.
+const espanol: ClientLanguageResolver = {
+  byTenant: async () => "es" as ClientLanguage,
+  byChannel: async () => "es" as ClientLanguage,
 };
 
 class MemoryIdempotency implements ReminderIdempotencyStore {
@@ -83,8 +91,8 @@ function readerOf(inScope: AssistedReminderCandidate[], pixConfigured = true): A
 }
 
 describe("ListAssistedRemindersHandler", () => {
-  const list = (items: AssistedReminderCandidate[], pixConfigured = true) =>
-    new ListAssistedRemindersHandler(readerOf(items, pixConfigured), portugues, () => NOW).execute({
+  const list = (items: AssistedReminderCandidate[], pixConfigured = true, language = portugues) =>
+    new ListAssistedRemindersHandler(readerOf(items, pixConfigured), language, () => NOW).execute({
       tenantId: TENANT,
       operator: OPERATOR,
       page: 1,
@@ -109,18 +117,40 @@ describe("ListAssistedRemindersHandler", () => {
   });
 
   it("explica por qué el número oficial no puede enviarlo (misma regla que el envío)", async () => {
-    const result = await list([
+    const candidates = [
       candidate({ creditId: "fuera", lastInboundAt: hoursAgo(30) }),
       candidate({ creditId: "dentro", lastInboundAt: hoursAgo(1) }),
       candidate({ creditId: "telegram", channelId: TELEGRAM }),
       candidate({ creditId: "sin-canal", channelId: null }),
-    ]);
+    ];
 
-    expect(result.items.map((i) => [i.creditId, i.officialBlock])).toEqual([
+    const sinPlantillas = await list(candidates, true, espanol);
+    const conPlantillas = await list(candidates, true, portugues);
+
+    expect(sinPlantillas.items.map((i) => [i.creditId, i.officialBlock])).toEqual([
       ["fuera", "OUTSIDE_SERVICE_WINDOW"],
       ["dentro", null],
       ["telegram", null],
       ["sin-canal", "NO_REACHABLE_CHANNEL"],
+    ]);
+    // Con plantillas aprobadas, el número oficial SÍ llega a quien está fuera de la ventana.
+    expect(conPlantillas.items.map((i) => [i.creditId, i.officialBlock])).toEqual([
+      ["fuera", null],
+      ["dentro", null],
+      ["telegram", null],
+      ["sin-canal", "NO_REACHABLE_CHANNEL"],
+    ]);
+  });
+
+  it("muestra por dónde salió el de hoy y si Meta no lo entregó", async () => {
+    const result = await list([
+      candidate({ creditId: "oficial", remindedToday: true, remindedVia: "OFFICIAL" }),
+      candidate({ creditId: "fallo", deliveryFailure: "Message undeliverable" }),
+    ]);
+
+    expect(result.items.map((i) => [i.creditId, i.remindedToday, i.remindedVia, i.deliveryFailure])).toEqual([
+      ["oficial", true, "OFFICIAL", null],
+      ["fallo", false, null, "Message undeliverable"],
     ]);
   });
 
@@ -168,6 +198,7 @@ describe("RecordAssistedReminderHandler", () => {
       idempotency,
       audit,
       portugues,
+      { sendTemplate: async () => ({ messageId: "wamid.1" }) },
       () => NOW,
     );
 

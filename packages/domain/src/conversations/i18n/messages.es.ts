@@ -146,11 +146,13 @@ export const ES_CLIENT_MESSAGES: ClientMessages = {
   },
 
   reminder: {
-    collectionReminder: ({ firstName, amount, pixKey, withCopyPaste }) =>
+    collectionReminder: ({ firstName, amount, arrears, pixKey, withCopyPaste }) =>
       [
         `¡Hola ${firstName}! 👋`,
         "",
-        `Te recordamos que tu cuota de hoy es de ${amount}.`,
+        arrears
+          ? `El saldo pendiente de tu crédito a hoy es de ${amount}, que incluye ${arrears} de cuotas anteriores.`
+          : `Te recordamos que tu cuota de hoy es de ${amount}.`,
         `Por favor realiza tu pago hoy mediante una transferencia *PIX* a la llave:`,
         pixKey,
         "",

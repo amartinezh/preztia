@@ -16,6 +16,7 @@ import {
 import { withTenantTxFor, type Tx } from '../tenancy/unit-of-work';
 import { channelReachableSql } from '../messaging/channel-reachability.sql';
 import { REMINDER_AUDIT_ACTION } from './collection-audit.log';
+import { DELIVERY_FAILURE_ACTION } from '../messaging/delivery-failure.log';
 
 // Datos de cobranza del tenant resueltos una vez por corrida: zona horaria (para "hoy"), llave PIX,
 // número heredado del tenant (respaldo cuando la zona no tiene canal) y proveedores habilitados.
@@ -37,6 +38,8 @@ export interface DueCreditRow {
   phone: string | null;
   currency: string;
   due_minor: number | string;
+  // Parte de due_minor que venció ANTES de hoy (atraso).
+  arrears_minor: number | string;
   // Candidatos de canal (ADR #40): el último por el que el cliente escribió y los de la zona del
   // crédito, cada uno con su alcanzabilidad calculada en SQL (sin N+1 por cliente).
   last_inbound_channel: string | null;
@@ -46,8 +49,13 @@ export interface DueCreditRow {
   zone_whatsapp: string | null;
   zone_telegram: string | null;
   zone_telegram_reachable: boolean;
-  // ¿Ya quedó hoy (día de negocio del tenant) un recordatorio en la bitácora? (oficial o asistido)
+  // ¿Ya quedó hoy (día de negocio del tenant) un recordatorio en la bitácora (oficial o asistido) que
+  // Meta no haya reportado como no entregado?
   reminded_today: boolean;
+  // Origen (`trigger`) de ese recordatorio: CRON / MANUAL (número oficial) o ASSISTED.
+  reminded_trigger: string | null;
+  // Motivo de Meta si el último recordatorio de hoy no se entregó.
+  delivery_failure: string | null;
 }
 
 /**
@@ -182,7 +190,11 @@ export function dueCreditsSql(ctx: TenantCollectionContext, filter: SQL): SQL {
         coalesce(sum(
           CASE WHEN i.due_date <= ${ctx.asOf} AND i.status <> 'PAID'
                THEN i.amount_due_minor - i.paid_minor ELSE 0 END
-        ), 0)::bigint     AS due_minor
+        ), 0)::bigint     AS due_minor,
+        coalesce(sum(
+          CASE WHEN i.due_date < ${ctx.asOf} AND i.status <> 'PAID'
+               THEN i.amount_due_minor - i.paid_minor ELSE 0 END
+        ), 0)::bigint     AS arrears_minor
       FROM credit c
       JOIN borrower b ON b.id = c.borrower_id
       LEFT JOIN installment i ON i.credit_id = c.id
@@ -190,13 +202,26 @@ export function dueCreditsSql(ctx: TenantCollectionContext, filter: SQL): SQL {
       GROUP BY c.id, c.zone_id, b.first_name, b.last_name, b.phone, c.currency
     ),
     reminded AS (
-      -- Desde la medianoche del día de negocio del tenant (índice tenant_id + created_at).
-      SELECT DISTINCT a.entity_id FROM audit_log a
+      -- El ÚLTIMO recordatorio de hoy por crédito, desde la medianoche del día de negocio del
+      -- tenant (índice tenant_id + created_at).
+      SELECT DISTINCT ON (a.entity_id)
+        a.entity_id, a.payload->>'trigger' AS trigger, a.payload->>'messageId' AS message_id
+      FROM audit_log a
       WHERE a.action = ${REMINDER_AUDIT_ACTION}
         AND a.created_at >= (${ctx.asOf}::date::timestamp AT TIME ZONE ${ctx.timeZone})
+      ORDER BY a.entity_id, a.created_at DESC
+    ),
+    undelivered AS (
+      -- Avisos de Meta de mensajes NO entregados hoy (webhook de estados), por id de mensaje.
+      SELECT DISTINCT ON (f.entity_id) f.entity_id AS message_id, f.payload->>'title' AS title
+      FROM audit_log f
+      WHERE f.action = ${DELIVERY_FAILURE_ACTION}
+        AND f.created_at >= (${ctx.asOf}::date::timestamp AT TIME ZONE ${ctx.timeZone})
+      ORDER BY f.entity_id, f.created_at DESC
     )
     SELECT
       due.credit_id, due.first_name, due.last_name, due.phone, due.currency, due.due_minor,
+      due.arrears_minor,
       li.channel_id AS last_inbound_channel,
       (extract(epoch FROM li.created_at) * 1000)::bigint AS last_inbound_ms,
       ${channelReachableSql(sql`li.channel_id`, sql`due.phone`)} AS last_inbound_reachable,
@@ -204,7 +229,9 @@ export function dueCreditsSql(ctx: TenantCollectionContext, filter: SQL): SQL {
         WHERE w.zone_id = due.zone_id) AS zone_whatsapp,
       tc.channel_id AS zone_telegram,
       ${channelReachableSql(sql`tc.channel_id`, sql`due.phone`)} AS zone_telegram_reachable,
-      (rt.entity_id IS NOT NULL) AS reminded_today
+      (rt.entity_id IS NOT NULL AND ud.message_id IS NULL) AS reminded_today,
+      CASE WHEN ud.message_id IS NULL THEN rt.trigger END AS reminded_trigger,
+      ud.title AS delivery_failure
     FROM due
     LEFT JOIN LATERAL (
       SELECT cm.channel_id, cm.created_at FROM conversation_message cm
@@ -214,6 +241,7 @@ export function dueCreditsSql(ctx: TenantCollectionContext, filter: SQL): SQL {
     ) li ON true
     LEFT JOIN telegram_channel tc ON tc.zone_id = due.zone_id
     LEFT JOIN reminded rt ON rt.entity_id = due.credit_id::text
+    LEFT JOIN undelivered ud ON ud.message_id = rt.message_id
   `;
 }
 
@@ -233,6 +261,7 @@ export function toReminderTarget(
     phone: row.phone,
     channelId,
     dueMinor: Number(row.due_minor),
+    arrearsMinor: Number(row.arrears_minor),
     currency: row.currency,
     pixKey: ctx.pixKey,
     pixReceiver: ctx.pixReceiver,

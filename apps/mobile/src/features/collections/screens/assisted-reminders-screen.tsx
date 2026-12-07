@@ -22,6 +22,23 @@ import { whatsappChatUrl } from "../whatsapp-chat-link";
 const WHATSAPP_GREEN = "bg-[#25D366]";
 const ICON_SIZE = 18;
 
+/** Estado del recordatorio de hoy de un cliente, en palabras de quien opera. */
+function rowStatus(
+  item: AssistedReminderItem,
+  done: boolean,
+  { t, tf }: ReturnType<typeof useT>,
+): { text: string; tone: "success" | "danger" | "muted" } {
+  if (done) {
+    const key = item.remindedVia === "OFFICIAL" ? "assisted.row.sentOfficial" : "assisted.row.sent";
+    return { text: t(key), tone: "success" };
+  }
+  // Meta avisó que el de hoy no llegó: vuelve a estar pendiente y se dice por qué.
+  if (item.deliveryFailure) {
+    return { text: tf("assisted.row.undelivered", { reason: item.deliveryFailure }), tone: "danger" };
+  }
+  return { text: item.officialBlock ? t(BLOCK_KEY[item.officialBlock]) : t("assisted.row.official"), tone: "muted" };
+}
+
 // Por qué el número de la empresa no puede escribirle a ese cliente hoy (le toca a la persona).
 const BLOCK_KEY: Record<OfficialReminderBlock, MessageKey> = {
   OUTSIDE_SERVICE_WINDOW: "assisted.block.OUTSIDE_SERVICE_WINDOW",
@@ -135,10 +152,9 @@ export function AssistedRemindersScreen() {
 
 /** Cliente con lo que debe hoy, por qué le toca a la persona (o si ya salió) y su botón de WhatsApp. */
 function ReminderRow({ item, done, onOpen }: { item: AssistedReminderItem; done: boolean; onOpen: () => void }) {
-  const { t, tf } = useT();
-  const status = done
-    ? { text: t("assisted.row.sent"), tone: "success" as const }
-    : { text: item.officialBlock ? t(BLOCK_KEY[item.officialBlock]) : t("assisted.row.official"), tone: "muted" as const };
+  const i18n = useT();
+  const { t, tf } = i18n;
+  const status = rowStatus(item, done, i18n);
   const label = done ? t("assisted.row.again") : t("assisted.row.open");
   const disabled = item.message === null;
   return (

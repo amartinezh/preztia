@@ -126,5 +126,25 @@ describe("buildCollectionReminder", () => {
     expect(reminder.text).toContain("Pix copia e cola");
     expect(reminder.text).toContain("Olá, Ana!");
   });
+
+  it("con atraso no lo llama 'cuota de hoy': da el total y, aparte, cuánto es atraso", () => {
+    const pt = buildCollectionReminder({ ...BASE, dueMinor: 13_500, arrearsMinor: 9_000 }, "pt-BR");
+    const es = buildCollectionReminder({ ...BASE, dueMinor: 13_500, arrearsMinor: 9_000 }, "es");
+
+    expect(pt.text).toContain("é de R$ 135,00, que inclui R$ 90,00 de parcelas anteriores.");
+    expect(pt.text).not.toContain("parcela de hoje");
+    expect(es.text).toContain("es de R$ 135,00, que incluye R$ 90,00 de cuotas anteriores.");
+  });
+
+  it("al día (sin atraso) conserva 'la cuota de hoy'", () => {
+    expect(buildCollectionReminder({ ...BASE, arrearsMinor: 0 }, "pt-BR").text).toContain(
+      "Lembramos que sua parcela de hoje é de R$ 45,00.",
+    );
+  });
+
+  it("falla rápido si el atraso supera el total o es negativo", () => {
+    expect(() => buildCollectionReminder({ ...BASE, arrearsMinor: 4_501 })).toThrow();
+    expect(() => buildCollectionReminder({ ...BASE, arrearsMinor: -1 })).toThrow();
+  });
 });
 

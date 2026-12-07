@@ -16,6 +16,7 @@ const target = (creditId: string, overrides: Partial<CollectionReminderTarget> =
   phone: `55319999${creditId.padStart(5, "0")}`,
   channelId: WHATSAPP,
   dueMinor: 4_000,
+  arrearsMinor: 0,
   currency: "BRL",
   pixKey: "pix@empresa.com.br",
   pixReceiver: null,
@@ -24,15 +25,17 @@ const target = (creditId: string, overrides: Partial<CollectionReminderTarget> =
   ...overrides,
 });
 
-const language: ClientLanguageResolver = {
-  byTenant: async () => "pt-BR" as ClientLanguage,
-  byChannel: async () => "pt-BR" as ClientLanguage,
-};
+const languageOf = (language: ClientLanguage): ClientLanguageResolver => ({
+  byTenant: async () => language,
+  byChannel: async () => language,
+});
+const noTemplates = { sendTemplate: async () => ({ messageId: null }) };
 
 const alwaysClaims: ReminderIdempotencyStore = { claimDailyReminder: async () => true };
 
 describe("RunTenantCollectionRemindersHandler", () => {
   it("cuenta cada omitido con su motivo: total = enviados + Σ omitidos por motivo", async () => {
+    // Español: idioma sin plantillas aprobadas → fuera de la ventana se omite.
     const targets = [
       target("1"),
       target("2", { lastInboundAt: null }),
@@ -50,7 +53,8 @@ describe("RunTenantCollectionRemindersHandler", () => {
       sender,
       alwaysClaims,
       { recordReminderSent: async () => undefined },
-      language,
+      languageOf("es"),
+      noTemplates,
       () => NOW,
     );
     const run = new RunTenantCollectionRemindersHandler(
@@ -65,8 +69,30 @@ describe("RunTenantCollectionRemindersHandler", () => {
       sent: 1,
       skipped: 4,
       skippedByReason: { OUTSIDE_SERVICE_WINDOW: 2, NO_REACHABLE_CHANNEL: 1, ERROR: 1 },
+      sentByDelivery: { FREE_FORM: 1 },
     });
     const sumByReason = Object.values(result.skippedByReason).reduce((a, n) => a + n, 0);
     expect(result.sent + sumByReason).toBe(result.total);
+  });
+
+  it("con plantillas aprobadas, quien está fuera de la ventana recibe la plantilla", async () => {
+    const targets = [target("1"), target("2", { lastInboundAt: null }), target("3", { lastInboundAt: null })];
+    const reminder = new SendCollectionReminderHandler(
+      { listDue: async () => targets, findDueCredit: async () => null },
+      { sendText: async () => undefined },
+      alwaysClaims,
+      { recordReminderSent: async () => undefined },
+      languageOf("pt-BR"),
+      { sendTemplate: async () => ({ messageId: "wamid.x" }) },
+      () => NOW,
+    );
+    const run = new RunTenantCollectionRemindersHandler(
+      { listDue: async () => targets, findDueCredit: async () => null },
+      reminder,
+    );
+
+    const result = await run.run(TENANT);
+
+    expect(result).toMatchObject({ total: 3, sent: 3, skipped: 0, sentByDelivery: { FREE_FORM: 1, TEMPLATE: 2 } });
   });
 });

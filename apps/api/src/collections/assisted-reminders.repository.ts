@@ -5,6 +5,7 @@ import type {
   AssistedReminderPage,
   AssistedReminderReader,
   ReminderOperator,
+  ReminderVia,
 } from '@preztiaos/application';
 import { withTenantTxFor } from '../tenancy/unit-of-work';
 import { zoneScopePredicate } from '../iam/zone-scope';
@@ -103,5 +104,13 @@ function toCandidate(
     ...target,
     borrowerName: `${row.first_name ?? ''} ${row.last_name ?? ''}`.trim(),
     remindedToday: row.reminded_today,
+    remindedVia: reminderVia(row),
+    deliveryFailure: row.delivery_failure,
   };
+}
+
+/** Por dónde salió el recordatorio de hoy (solo si salió y Meta no avisó que fallara). */
+function reminderVia(row: DueCreditRow): ReminderVia | null {
+  if (!row.reminded_today || row.reminded_trigger === null) return null;
+  return row.reminded_trigger === 'ASSISTED' ? 'ASSISTED' : 'OFFICIAL';
 }

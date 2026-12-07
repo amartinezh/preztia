@@ -148,11 +148,13 @@ export const PT_BR_CLIENT_MESSAGES: ClientMessages = {
   },
 
   reminder: {
-    collectionReminder: ({ firstName, amount, pixKey, withCopyPaste }) =>
+    collectionReminder: ({ firstName, amount, arrears, pixKey, withCopyPaste }) =>
       [
         `Olá, ${firstName}! 👋`,
         "",
-        `Lembramos que sua parcela de hoje é de ${amount}.`,
+        arrears
+          ? `O valor pendente do seu crédito até hoje é de ${amount}, que inclui ${arrears} de parcelas anteriores.`
+          : `Lembramos que sua parcela de hoje é de ${amount}.`,
         "Por favor, faça seu pagamento hoje por *PIX* para a chave:",
         pixKey,
         "",

@@ -1,4 +1,4 @@
-import type { AiProvider, AssistantAnswer, ClientLanguage } from "@preztiaos/domain";
+import type { AiProvider, AssistantAnswer, ClientLanguage, WhatsappTemplateMessage } from "@preztiaos/domain";
 
 // Configuración del asistente de un tenant, tal como la necesita el caso de uso.
 // La carga (resolución de tenant + lectura bajo RLS) es responsabilidad de la infraestructura.
@@ -55,6 +55,15 @@ export interface ClientLanguageResolver {
 /** Puerto: envía una respuesta de texto de vuelta al usuario por WhatsApp. */
 export interface OutboundTextSender {
   sendText(to: OutboundRecipient, body: string): Promise<void>;
+}
+
+/**
+ * Puerto: envía una PLANTILLA aprobada de WhatsApp, la única vía para escribirle a un cliente fuera
+ * de la ventana de 24 h. Falla (lanza) si no se pudo entregar a Meta; nunca finge el envío.
+ */
+export interface OutboundTemplateSender {
+  /** `messageId`: id del mensaje en el proveedor (wamid), para cruzar su estado de entrega. */
+  sendTemplate(to: OutboundRecipient, template: WhatsappTemplateMessage): Promise<{ messageId: string | null }>;
 }
 
 /** Puerto: inicia (o retoma) el proceso de solicitud de crédito (documentación). */

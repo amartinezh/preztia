@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useRouter, type Href } from "expo-router";
 import {
   PIX_RECEIVER_CITY_MAX,
   PIX_RECEIVER_NAME_MAX,
@@ -38,6 +39,7 @@ function blankToNull(text: string | null): string | null {
  */
 export function CollectionReminderTab({ canEdit }: { canEdit: boolean }) {
   const { t } = useT();
+  const router = useRouter();
   const query = useCollectionReminderSettings();
   const update = useUpdateCollectionReminderSettings();
   const [draft, setDraft] = useState<CollectionReminderSettings | null>(null);
@@ -82,6 +84,9 @@ export function CollectionReminderTab({ canEdit }: { canEdit: boolean }) {
         <Text variant="heading">Cobranza automática (WhatsApp)</Text>
         <Text variant="caption" tone="muted">
           Envía cada día un recordatorio de pago con la cuota del día e invitación a pagar por PIX.
+        </Text>
+        <Text variant="caption" tone="muted">
+          {t("reminder.howItWorks")}
         </Text>
         {!canEdit ? <Banner tone="info" title="Solo lectura: tu rol no puede modificar esta configuración." /> : null}
         {error ? <Banner tone="danger" title={error} /> : null}
@@ -138,6 +143,12 @@ export function CollectionReminderTab({ canEdit }: { canEdit: boolean }) {
         {canEdit ? (
           <Button label={t("common.save")} loading={update.isPending} block onPress={save} />
         ) : null}
+        <Button
+          label={t("reminder.viewToday")}
+          variant="ghost"
+          block
+          onPress={() => router.push("/collection-reminders" as Href)}
+        />
       </Stack>
     </Card>
   );

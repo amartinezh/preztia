@@ -17,8 +17,12 @@ import { createHash } from 'node:crypto';
 import { ProcessInboundMessageHandler } from '@preztiaos/application';
 import { whatsappWebhookEvent } from '@preztiaos/contracts';
 import { isValidSignature } from './whatsapp-signature';
-import { toInboundMessages } from './whatsapp-message.mapper';
+import {
+  toDeliveryFailures,
+  toInboundMessages,
+} from './whatsapp-message.mapper';
 import { ConversationFailureLog } from './conversation-failure.log';
+import { DeliveryFailureLog } from '../messaging/delivery-failure.log';
 import {
   resolveWhatsappCredentialsByPhone,
   whatsappVerifyTokenHashExists,
@@ -37,6 +41,7 @@ export class WhatsappWebhookController {
   constructor(
     private readonly process: ProcessInboundMessageHandler,
     private readonly failures: ConversationFailureLog,
+    private readonly deliveryFailures: DeliveryFailureLog,
   ) {}
 
   @Get()
@@ -113,7 +118,28 @@ export class WhatsappWebhookController {
         await this.failures.record(message, err);
       }
     }
+    await this.recordDeliveryFailures(parsed.data);
     return { received: true };
+  }
+
+  /**
+   * Avisos de Meta de mensajes NO entregados (p. ej. una plantilla de recordatorio a un número sin
+   * WhatsApp): quedan en la bitácora para que el cliente vuelva a "pendiente" con el motivo. Mismo
+   * criterio de resiliencia que los mensajes: un fallo se registra y no escala a 500.
+   */
+  private async recordDeliveryFailures(
+    event: Parameters<typeof toDeliveryFailures>[0],
+  ): Promise<void> {
+    for (const failure of toDeliveryFailures(event)) {
+      try {
+        await this.deliveryFailures.record(failure);
+      } catch (err) {
+        this.logger.error(
+          `No se pudo registrar el aviso de no entrega ${failure.messageId}`,
+          err instanceof Error ? err.stack : String(err),
+        );
+      }
+    }
   }
 
   /**

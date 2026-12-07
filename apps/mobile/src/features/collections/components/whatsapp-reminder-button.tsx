@@ -35,7 +35,10 @@ function feedback(result: SendReminderOutput, { t, tf }: ReturnType<typeof useT>
     return {
       tone: "success",
       title: t("reminder.sentTitle"),
-      description: tf("reminder.sentBody", { channel: channelName(result) }),
+      description:
+        result.delivery === "TEMPLATE"
+          ? t("reminder.sentBodyTemplate")
+          : tf("reminder.sentBody", { channel: channelName(result) }),
     };
   }
   return {

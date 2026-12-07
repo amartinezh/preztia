@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { OutboundRecipient, OutboundTextSender } from '@preztiaos/application';
 import { resolveWhatsappCredentialsByPhone } from '../../tenancy/unit-of-work';
 
-const DEFAULT_GRAPH_VERSION = 'v21.0';
+export const DEFAULT_GRAPH_VERSION = 'v21.0';
 
 /** Adaptador: envía la respuesta de texto de vuelta por la Graph API de WhatsApp. */
 @Injectable()

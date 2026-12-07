@@ -51,6 +51,8 @@ export const sendReminderOutput = z.object({
     .nullable(),
   /** Proveedor por el que salió el recordatorio (null si no se envió). */
   channel: messagingProvider.nullable(),
+  /** Texto libre (ventana de 24 h abierta) o plantilla aprobada de WhatsApp (null si no se envió). */
+  delivery: z.enum(["FREE_FORM", "TEMPLATE"]).nullable(),
   phone: z.string().nullable(),
   dueMinor: z.number().int().nullable(),
   currency: z.string().nullable(),
@@ -76,8 +78,12 @@ export const assistedReminderItem = z.object({
   phone: z.string(),
   dueMinor: z.number().int(),
   currency: z.string(),
-  /** ¿Ya salió hoy un recordatorio (número oficial o asistido)? */
+  /** ¿Ya salió hoy un recordatorio (número oficial o asistido) y Meta no avisó que fallara? */
   remindedToday: z.boolean(),
+  /** Por dónde salió el de hoy: número de la empresa (manual o automático) o WhatsApp propio. */
+  remindedVia: z.enum(["OFFICIAL", "ASSISTED"]).nullable(),
+  /** Motivo de Meta si el último de hoy NO se entregó; el cliente vuelve a quedar pendiente. */
+  deliveryFailure: z.string().nullable(),
   officialBlock: officialReminderBlock.nullable(),
   /** Texto exacto del recordatorio en el idioma de atención; null si falta la llave PIX. */
   message: z.string().nullable(),

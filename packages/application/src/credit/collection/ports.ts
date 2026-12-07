@@ -17,6 +17,8 @@ export interface CollectionReminderTarget {
   readonly channelId: string | null;
   /** Cuota a cobrar hoy en unidades menores (entero); el read model la calcula en la zona horaria del tenant. */
   readonly dueMinor: number;
+  /** Parte de `dueMinor` que venció ANTES de hoy (0 si va al día); separa cuota de hoy y atraso. */
+  readonly arrearsMinor: number;
   readonly currency: string;
   /** Llave PIX del tenant para recibir el pago; null si el tenant aún no la configuró. */
   readonly pixKey: string | null;
@@ -68,6 +70,12 @@ export interface ReminderIdempotencyStore {
  */
 export type CollectionReminderTrigger = "MANUAL" | "CRON" | "ASSISTED";
 
+/**
+ * Cómo salió por el número oficial: texto libre (dentro de la ventana de 24 h; Telegram siempre)
+ * o plantilla aprobada de WhatsApp (fuera de la ventana).
+ */
+export type ReminderDelivery = "FREE_FORM" | "TEMPLATE";
+
 /** Bitácora append-only del envío de un recordatorio (auditabilidad, §3.7). */
 export interface CollectionAuditLog {
   recordReminderSent(input: {
@@ -77,6 +85,10 @@ export interface CollectionAuditLog {
     trigger: CollectionReminderTrigger;
     dueMinor: number;
     currency: string;
+    /** Solo envíos por el número oficial. */
+    delivery?: ReminderDelivery;
+    /** Id del mensaje en el proveedor (plantillas): cruza el aviso de "no entregado" de Meta. */
+    messageId?: string | null;
   }): Promise<void>;
 }
 
@@ -97,4 +109,6 @@ export interface SendReminderResult {
   readonly messagePreview?: string;
   /** Canal por el que salió (solo si se envió). */
   readonly channelId?: string;
+  /** Texto libre o plantilla aprobada (solo si se envió). */
+  readonly delivery?: ReminderDelivery;
 }

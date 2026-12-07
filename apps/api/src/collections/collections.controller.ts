@@ -169,6 +169,7 @@ export class CollectionsController {
       currency: result.currency ?? null,
       messagePreview: result.messagePreview ?? null,
       channel: result.channelId ? channelProviderOf(result.channelId) : null,
+      delivery: result.delivery ?? null,
     };
   }
 

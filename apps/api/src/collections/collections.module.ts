@@ -10,6 +10,7 @@ import {
   ListAssistedRemindersHandler,
   MarkCollectionVisitedHandler,
   RecordAssistedReminderHandler,
+  type OutboundTemplateSender,
   type OutboundTextSender,
   type ReminderIdempotencyStore,
   RunTenantCollectionRemindersHandler,
@@ -35,6 +36,10 @@ import { CollectionLogRepository } from './collection-log.repository';
 import { ChannelRoutingTextSender } from '../messaging/channel-routing.text-sender';
 import { MessagingModule } from '../messaging/messaging.module';
 import { LoggingTextSender } from '../conversations/text/logging-text-sender';
+import {
+  LoggingTemplateSender,
+  WhatsappTemplateSender,
+} from '../messaging/whatsapp-template-sender';
 import { ConversationMessageLog } from '../conversations/conversation-message.log';
 
 /**
@@ -105,6 +110,17 @@ import { ClientLanguageRepository } from '../tenant-config/client-language.repos
         new LoggingTextSender(inner, log),
     },
 
+    // Plantillas aprobadas de WhatsApp (fuera de la ventana de 24 h), con su registro en el hilo.
+    WhatsappTemplateSender,
+    {
+      provide: LoggingTemplateSender,
+      inject: [WhatsappTemplateSender, ConversationMessageLog],
+      useFactory: (
+        inner: OutboundTemplateSender,
+        log: ConversationMessageLog,
+      ) => new LoggingTemplateSender(inner, log),
+    },
+
     // Caso de uso: enviar UN recordatorio (común a manual y automático).
     {
       provide: SendCollectionReminderHandler,
@@ -114,6 +130,7 @@ import { ClientLanguageRepository } from '../tenant-config/client-language.repos
         ReminderIdempotencyRepository,
         CollectionAuditLogAdapter,
         ClientLanguageRepository,
+        LoggingTemplateSender,
       ],
       useFactory: (
         dueCredits: DueCreditsReader,
@@ -121,6 +138,7 @@ import { ClientLanguageRepository } from '../tenant-config/client-language.repos
         idempotency: ReminderIdempotencyStore,
         audit: CollectionAuditLog,
         languages: ClientLanguageRepository,
+        templates: OutboundTemplateSender,
       ) =>
         new SendCollectionReminderHandler(
           dueCredits,
@@ -128,6 +146,7 @@ import { ClientLanguageRepository } from '../tenant-config/client-language.repos
           idempotency,
           audit,
           languages,
+          templates,
         ),
     },
 

@@ -1,4 +1,9 @@
-import { buildCollectionReminderMessage, NotFoundError, type Role } from "@preztiaos/domain";
+import {
+  buildCollectionReminderMessage,
+  hasCollectionReminderTemplate,
+  NotFoundError,
+  type Role,
+} from "@preztiaos/domain";
 import type { ClientLanguageResolver } from "../../conversations/text/ports";
 import type { CollectionAuditLog, CollectionReminderTarget, ReminderIdempotencyStore } from "./ports";
 import { reminderReadiness, type ReminderBlock } from "./reminder-readiness";
@@ -20,9 +25,16 @@ export interface ReminderOperator {
 export interface AssistedReminderCandidate extends CollectionReminderTarget {
   /** Nombre completo para que la persona reconozca al cliente en la lista. */
   readonly borrowerName: string;
-  /** ¿Ya salió hoy un recordatorio de este crédito (número oficial o asistido)? */
+  /** ¿Ya salió hoy un recordatorio de este crédito (número oficial o asistido) y no falló? */
   readonly remindedToday: boolean;
+  /** Por dónde salió el de hoy: número oficial (manual o automático) o WhatsApp propio. */
+  readonly remindedVia: ReminderVia | null;
+  /** Motivo de Meta si el último recordatorio de hoy NO se entregó (vuelve a quedar pendiente). */
+  readonly deliveryFailure: string | null;
 }
+
+/** Por dónde le llegó al cliente el recordatorio de hoy. */
+export type ReminderVia = "OFFICIAL" | "ASSISTED";
 
 /** Página del read model, ordenada con los pendientes primero. */
 export interface AssistedReminderPage {
@@ -58,6 +70,8 @@ export interface AssistedReminderItem {
   readonly dueMinor: number;
   readonly currency: string;
   readonly remindedToday: boolean;
+  readonly remindedVia: ReminderVia | null;
+  readonly deliveryFailure: string | null;
   /** Por qué el número oficial no puede enviarlo ahora; null si sí puede. */
   readonly officialBlock: Exclude<ReminderBlock, "NOTHING_DUE"> | null;
   /** Mensaje en el idioma de atención del tenant; null si falta la llave PIX (no hay qué pedir). */
@@ -96,8 +110,9 @@ export class ListAssistedRemindersHandler {
     const result = await this.reader.listInScope(input);
     const language = await this.languages.byTenant(input.tenantId);
     const now = this.now();
+    const templateAvailable = hasCollectionReminderTemplate(language);
     const items = result.items.map((candidate): AssistedReminderItem => {
-      const readiness = reminderReadiness(candidate, now);
+      const readiness = reminderReadiness(candidate, now, { templateAvailable });
       return {
         creditId: candidate.creditId,
         borrowerName: candidate.borrowerName,
@@ -105,6 +120,8 @@ export class ListAssistedRemindersHandler {
         dueMinor: candidate.dueMinor,
         currency: candidate.currency,
         remindedToday: candidate.remindedToday,
+        remindedVia: candidate.remindedVia,
+        deliveryFailure: candidate.deliveryFailure,
         officialBlock: readiness.ready || readiness.reason === "NOTHING_DUE" ? null : readiness.reason,
         message:
           candidate.pixKey && candidate.dueMinor > 0
@@ -112,6 +129,7 @@ export class ListAssistedRemindersHandler {
                 {
                   firstName: candidate.firstName,
                   dueMinor: candidate.dueMinor,
+                  arrearsMinor: candidate.arrearsMinor,
                   currency: candidate.currency,
                   pixKey: candidate.pixKey,
                   pixReceiver: candidate.pixReceiver,

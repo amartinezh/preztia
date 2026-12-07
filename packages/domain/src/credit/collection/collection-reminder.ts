@@ -28,6 +28,11 @@ export interface CollectionReminderData {
   readonly firstName: string;
   /** Cuota a pagar hoy, en unidades menores (entero). Debe ser > 0. */
   readonly dueMinor: number;
+  /**
+   * Parte de `dueMinor` que venció ANTES de hoy (atraso). 0 u omitido: el cliente va al día y el
+   * mensaje habla de "la cuota de hoy"; > 0: dice el total pendiente y cuánto es atraso.
+   */
+  readonly arrearsMinor?: number;
   /** Moneda ISO 4217 del tenant (ej. "BRL", "COP"). */
   readonly currency: string;
   /** Llave PIX del tenant para recibir la transferencia. */
@@ -88,6 +93,10 @@ export function buildCollectionReminder(
   if (data.dueMinor <= 0) {
     throw new DomainError("No hay cuota por cobrar: no se debe construir un recordatorio");
   }
+  const arrearsMinor = data.arrearsMinor ?? 0;
+  if (arrearsMinor < 0 || arrearsMinor > data.dueMinor) {
+    throw new DomainError("El atraso debe estar entre 0 y el total a cobrar");
+  }
   const pixCopyPaste =
     data.pixReceiver && data.currency === PIX_CURRENCY
       ? buildPixCopyPaste({
@@ -100,6 +109,7 @@ export function buildCollectionReminder(
   const text = clientMessagesFor(language).reminder.collectionReminder({
     firstName: data.firstName,
     amount: formatMoneyMinor(data.dueMinor, data.currency),
+    arrears: arrearsMinor > 0 ? formatMoneyMinor(arrearsMinor, data.currency) : null,
     pixKey: data.pixKey,
     withCopyPaste: pixCopyPaste !== null,
   });

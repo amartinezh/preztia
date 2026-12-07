@@ -13,6 +13,7 @@ import { AssistedRemindersRepository } from './assisted-reminders.repository';
 import { CollectionAuditLogAdapter } from './collection-audit.log';
 import { DueCreditsRepository } from './due-credits.repository';
 import { ReminderIdempotencyRepository } from './reminder-idempotency.repository';
+import { DeliveryFailureLog } from '../messaging/delivery-failure.log';
 import { owner, cleanupTenant, closeOwner, hasDb } from '../../test/db-helpers';
 
 // Envío asistido + ventana de 24 h contra Postgres real con RLS: alcance por rol (cartera del
@@ -267,24 +268,81 @@ describeDb('Envío asistido de recordatorios (integración)', () => {
     const byCredit = new Map(targets.map((t) => [t.creditId, t]));
     const now = new Date();
 
+    const noTemplates = { templateAvailable: false };
+    const withTemplates = { templateAvailable: true };
+
     expect(byCredit.get(f.creditA)).toMatchObject({ channelId: f.channel });
     expect(byCredit.get(f.creditA)?.lastInboundAt).not.toBeNull();
-    expect(reminderReadiness(byCredit.get(f.creditA)!, now)).toMatchObject({
-      ready: true,
-    });
-    expect(reminderReadiness(byCredit.get(f.creditB)!, now)).toEqual({
-      ready: false,
-      reason: 'OUTSIDE_SERVICE_WINDOW',
-    });
+    expect(
+      reminderReadiness(byCredit.get(f.creditA)!, now, noTemplates),
+    ).toMatchObject({ ready: true, delivery: 'FREE_FORM' });
+    expect(
+      reminderReadiness(byCredit.get(f.creditB)!, now, noTemplates),
+    ).toEqual({ ready: false, reason: 'OUTSIDE_SERVICE_WINDOW' });
+    expect(
+      reminderReadiness(byCredit.get(f.creditB)!, now, withTemplates),
+    ).toMatchObject({ ready: true, delivery: 'TEMPLATE' });
     expect(byCredit.get(f.creditC)?.lastInboundAt).toBeNull();
     expect(byCredit.has(f.creditD)).toBe(false);
 
+    // pt-BR tiene plantillas aprobadas: el número oficial llega también a quien está fuera.
     const admin = await listFor(f, operator(f, 'ADMIN', []));
     const blockOf = (id: string) =>
       admin.items.find((i) => i.creditId === id)?.officialBlock;
     expect(blockOf(f.creditA)).toBeNull();
-    expect(blockOf(f.creditB)).toBe('OUTSIDE_SERVICE_WINDOW');
-    expect(blockOf(f.creditC)).toBe('OUTSIDE_SERVICE_WINDOW');
+    expect(blockOf(f.creditB)).toBeNull();
+    expect(blockOf(f.creditC)).toBeNull();
+  });
+
+  it('separa el atraso: lo vencido antes de hoy es atraso; sin cuota de hoy, todo es atraso', async () => {
+    const f = await setup();
+
+    const targets = await dueCredits.listDue(f.tenant);
+    const a = targets.find((t) => t.creditId === f.creditA);
+
+    // Las dos cuotas del fixture vencieron en enero: todo lo debido es atraso.
+    expect(a).toMatchObject({
+      dueMinor: INSTALLMENT * PAST_DUE.length,
+      arrearsMinor: INSTALLMENT * PAST_DUE.length,
+    });
+  });
+
+  it('un recordatorio por plantilla que Meta NO entrega vuelve a pendiente con el motivo', async () => {
+    const f = await setup();
+    await audit.recordReminderSent({
+      tenantId: f.tenant,
+      creditId: f.creditB,
+      actorId: null,
+      trigger: 'CRON',
+      dueMinor: INSTALLMENT,
+      currency: CURRENCY,
+      delivery: 'TEMPLATE',
+      messageId: `wamid.${f.creditB}`,
+    });
+
+    const sent = await listFor(f, operator(f, 'ADMIN', []));
+    const itemB = () => sent.items.find((i) => i.creditId === f.creditB);
+    expect(itemB()).toMatchObject({
+      remindedToday: true,
+      remindedVia: 'OFFICIAL',
+      deliveryFailure: null,
+    });
+    expect(sent.pendingCount).toBe(2);
+
+    await new DeliveryFailureLog().record({
+      channelId: f.channel,
+      messageId: `wamid.${f.creditB}`,
+      code: 131026,
+      title: 'Message undeliverable',
+    });
+
+    const after = await listFor(f, operator(f, 'ADMIN', []));
+    expect(after.items.find((i) => i.creditId === f.creditB)).toMatchObject({
+      remindedToday: false,
+      remindedVia: null,
+      deliveryFailure: 'Message undeliverable',
+    });
+    expect(after.pendingCount).toBe(3);
   });
 
   it('tras el envío asistido: queda auditado, pasa al final como enviado y reserva el día', async () => {

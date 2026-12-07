@@ -1790,6 +1790,14 @@ const es = {
   "assisted.block.NO_PIX_KEY": "Falta la llave PIX de la empresa",
   "assisted.openFailed": "No se pudo abrir WhatsApp en este dispositivo.",
   "assisted.recordFailed": "Se abrió WhatsApp, pero no se pudo registrar el envío. Revisa tu conexión.",
+  // ── Recordatorios con plantillas aprobadas de WhatsApp (ADR #60) ──────────────────────────
+  "assisted.row.sentOfficial": "Enviado hoy por el número de la empresa",
+  "assisted.row.undelivered": "WhatsApp no lo entregó ({reason}): envíaselo desde tu WhatsApp",
+  "reminder.sentBodyTemplate":
+    "Salió por WhatsApp con la plantilla aprobada: el cliente no había escrito en las últimas 24 horas.",
+  "reminder.howItWorks":
+    "Si el cliente escribió al WhatsApp de la empresa en las últimas 24 horas, recibe el mensaje con el Pix copia e cola; si no, la plantilla aprobada por WhatsApp. No se envía en días sin cobro (Ajustes → General). Si WhatsApp no entrega alguno, aparece en «Ver los recordatorios de hoy» para enviarlo desde tu WhatsApp.",
+  "reminder.viewToday": "Ver los recordatorios de hoy",
 } as const;
 
 export type MessageKey = keyof typeof es;
@@ -3395,6 +3403,14 @@ const ptBR: Partial<Record<MessageKey, string>> = {
   "assisted.block.NO_PIX_KEY": "Falta a chave PIX da empresa",
   "assisted.openFailed": "Não foi possível abrir o WhatsApp neste dispositivo.",
   "assisted.recordFailed": "O WhatsApp abriu, mas não foi possível registrar o envio. Verifique sua conexão.",
+  // ── Lembretes com modelos aprovados do WhatsApp (ADR #60) ─────────────────────────────────
+  "assisted.row.sentOfficial": "Enviado hoje pelo número da empresa",
+  "assisted.row.undelivered": "O WhatsApp não entregou ({reason}): envie pelo seu WhatsApp",
+  "reminder.sentBodyTemplate":
+    "Saiu pelo WhatsApp com o modelo aprovado: o cliente não tinha escrito nas últimas 24 horas.",
+  "reminder.howItWorks":
+    "Se o cliente escreveu para o WhatsApp da empresa nas últimas 24 horas, recebe a mensagem com o Pix copia e cola; se não, o modelo aprovado pelo WhatsApp. Não é enviado em dias sem cobrança (Ajustes → General). Se o WhatsApp não entregar algum, ele aparece em «Ver os lembretes de hoje» para você enviar pelo seu WhatsApp.",
+  "reminder.viewToday": "Ver os lembretes de hoje",
 };
 
 const DICTS: Record<Locale, Partial<Record<MessageKey, string>>> = { es, "pt-BR": ptBR };

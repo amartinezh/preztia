@@ -1,5 +1,51 @@
+import { z } from 'zod';
 import { InboundMessage, MediaRef } from '@preztiaos/domain';
 import { WhatsappMessage, WhatsappWebhookEvent } from '@preztiaos/contracts';
+import type { DeliveryFailure } from '../messaging/delivery-failure.log';
+
+// Aviso de estado `failed` de Meta (webhook de estados). Se valida APARTE y de forma tolerante: un
+// aviso con otra forma (sent/delivered/read o un campo nuevo) se descarta sin afectar a los
+// mensajes entrantes del mismo evento.
+const failedStatus = z
+  .object({
+    id: z.string().min(1),
+    status: z.literal('failed'),
+    errors: z
+      .array(
+        z
+          .object({ code: z.number().optional(), title: z.string().optional() })
+          .passthrough(),
+      )
+      .optional(),
+  })
+  .passthrough();
+
+/**
+ * Avisos de mensajes NO entregados del evento, sin PII: el canal, el wamid y el motivo de Meta
+ * (nunca el teléfono del cliente, que viene en `recipient_id`).
+ */
+export function toDeliveryFailures(
+  event: WhatsappWebhookEvent,
+): DeliveryFailure[] {
+  const result: DeliveryFailure[] = [];
+  for (const entry of event.entry) {
+    for (const change of entry.changes) {
+      const channelId = change.value.metadata.phone_number_id;
+      for (const raw of change.value.statuses ?? []) {
+        const parsed = failedStatus.safeParse(raw);
+        if (!parsed.success) continue;
+        const error = parsed.data.errors?.[0];
+        result.push({
+          channelId,
+          messageId: parsed.data.id,
+          code: error?.code ?? null,
+          title: error?.title ?? null,
+        });
+      }
+    }
+  }
+  return result;
+}
 
 /**
  * Adaptador de normalización: traduce el payload de WhatsApp Cloud API a la
